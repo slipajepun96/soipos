@@ -1,38 +1,64 @@
 <?php
 
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\TaxReportController;
 use App\Http\Controllers\ProductCategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\DocumentVersionController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\SalesEventController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SetupController;
 use App\Http\Controllers\JointEventController;
 use App\Http\Controllers\PreorderSessionController;
 use App\Http\Controllers\PublicPreorderController;
+use App\Http\Controllers\PosAppController;
+use App\Http\Controllers\PosLockController;
 use App\Http\Controllers\PosPreorderController;
 use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Admin\AdminCompanyController;
+use App\Http\Controllers\Admin\AdminInvoiceController;
+use App\Http\Controllers\Admin\AdminPricingController;
 use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\Company\BillingProofController;
+use App\Http\Controllers\Company\CompanyController;
+use App\Http\Controllers\Company\CompanyStaffController;
+use App\Billing\PaymentGateway;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', HomeController::class)->middleware(['auth', 'store'])->name('dashboard');
+// Public homepage and privacy notice; the signed-in home screen is /home.
+Route::get('/', [LandingController::class, 'home'])->name('landing');
+Route::get('/privacy', [LandingController::class, 'privacy'])->name('privacy');
+Route::get('/home', HomeController::class)->middleware(['auth', 'store', 'subscribed', 'role.allowed'])->name('dashboard');
 
 
-// Master admin: stores and users
+// Master admin: customer companies, their stores and subscriptions, users, pricing
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AdminAuthController::class, 'create'])->name('login');
     });
     Route::middleware(['auth', 'master'])->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'destroy'])->name('logout');
-        Route::get('/', [AdminStoreController::class, 'index'])->name('dashboard');
-        Route::post('/stores', [AdminStoreController::class, 'store'])->name('stores.store');
+        Route::get('/', [AdminCompanyController::class, 'index'])->name('dashboard');
+        Route::get('/companies/{company}', [AdminCompanyController::class, 'show'])->name('companies.show');
+        Route::put('/companies/{company}', [AdminCompanyController::class, 'update'])->name('companies.update');
+        Route::post('/companies/{company}/stores', [AdminCompanyController::class, 'storeStore'])->name('companies.stores.store');
+        Route::post('/companies/{company}/invoices', [AdminInvoiceController::class, 'store'])->name('companies.invoices.store');
+        Route::post('/companies/{company}/renew', [AdminInvoiceController::class, 'renew'])->name('companies.renew');
+        Route::post('/invoices/{invoice}/paid', [AdminInvoiceController::class, 'markPaid'])->name('invoices.paid');
+        Route::post('/invoices/{invoice}/void', [AdminInvoiceController::class, 'void'])->name('invoices.void');
+        Route::get('/pricing', [AdminPricingController::class, 'edit'])->name('pricing.edit');
+        Route::put('/pricing', [AdminPricingController::class, 'update'])->name('pricing.update');
         Route::put('/stores/{store}', [AdminStoreController::class, 'update'])->name('stores.update');
         Route::post('/stores/{store}/enter', [AdminStoreController::class, 'enter'])->name('stores.enter');
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
@@ -47,13 +73,41 @@ Route::get('/p/{token}', [PublicPreorderController::class, 'show'])->name('preor
 Route::post('/p/{token}', [PublicPreorderController::class, 'store'])->middleware('throttle:public-form')->name('preorder.submit');
 Route::get('/p/{token}/order/{order}', [PublicPreorderController::class, 'thanks'])->name('preorder.thanks');
 
-// Store pages: signed in AND working in a store the user is assigned to
-Route::middleware(['auth', 'store'])->group(function () {
+// Subscription payment notifications from the online gateway (unused with manual payments).
+Route::post('/billing/webhook', fn (Request $request, PaymentGateway $gateway) => $gateway->handleWebhook($request))->name('billing.webhook');
+
+// Company owner: stores, staff and subscription. Opens without a store, and while unpaid.
+Route::middleware(['auth', 'owner'])->prefix('company')->name('company.')->group(function () {
+    Route::get('/', [CompanyController::class, 'show'])->name('show');
+    Route::put('/', [CompanyController::class, 'update'])->name('update');
+    Route::put('/tax', [CompanyController::class, 'updateTax'])->name('tax.update');
+    Route::post('/logo', [CompanyController::class, 'uploadLogo'])->name('logo.store');
+    Route::delete('/logo', [CompanyController::class, 'deleteLogo'])->name('logo.destroy');
+    Route::post('/stores', [CompanyController::class, 'storeStore'])->name('stores.store');
+    Route::put('/stores/{store}', [CompanyController::class, 'updateStore'])->name('stores.update');
+    Route::post('/staff', [CompanyStaffController::class, 'store'])->name('staff.store');
+    Route::put('/staff/{user}', [CompanyStaffController::class, 'update'])->name('staff.update');
+    Route::post('/staff/{user}/code', [CompanyStaffController::class, 'renewCode'])->name('staff.code');
+    Route::delete('/staff/{user}', [CompanyStaffController::class, 'destroy'])->name('staff.destroy');
+    Route::post('/invoices/{invoice}/proof', [BillingProofController::class, 'store'])->name('invoices.proof.store');
+});
+// Transfer slip: the company owner or a master admin.
+Route::get('/billing/invoices/{invoice}/proof', [BillingProofController::class, 'show'])->middleware('auth')->name('billing.invoices.proof');
+
+// Store pages: signed in, working in one of the user's stores, and the company's subscription is active
+Route::middleware(['auth', 'store', 'subscribed', 'role.allowed'])->group(function () {
 
     Route::get('/about', function () {return Inertia::render('About');})->name('about');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+
+    //Setup guide for new companies (opened right after sign-up)
+    Route::get('/setup', [SetupController::class, 'show'])->name('setup.show');
+    Route::post('/setup/category', [SetupController::class, 'storeCategory'])->name('setup.category');
+    Route::post('/setup/product', [SetupController::class, 'storeProduct'])->name('setup.product');
+    Route::post('/setup/complete', [SetupController::class, 'complete'])->name('setup.complete');
 
     //Settings
     Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
@@ -61,13 +115,25 @@ Route::middleware(['auth', 'store'])->group(function () {
     Route::post('/settings/duitnow-qr', [SettingController::class, 'uploadDuitNowQr'])->name('settings.duitnow.store');
     Route::delete('/settings/duitnow-qr', [SettingController::class, 'deleteDuitNowQr'])->name('settings.duitnow.destroy');
 
-    //Sales / POS
-    Route::get('/pos', [SaleController::class, 'pos'])->name('sales.pos');
-    Route::post('/pos/checkout', [SaleController::class, 'checkout'])->name('sales.checkout');
-    Route::get('/pos/preorders', [PosPreorderController::class, 'search'])->name('pos.preorders.search');
-    Route::get('/pos/preorders/{order}', [PosPreorderController::class, 'show'])->name('pos.preorders.show');
-    Route::post('/pos/preorders/{order}/collect', [PosPreorderController::class, 'collect'])->name('pos.preorders.collect');
+    //Sales / POS: opens after scanning your own code
+    Route::get('/pos/lock', [PosLockController::class, 'show'])->name('pos.lock');
+    Route::post('/pos/unlock', [PosLockController::class, 'unlock'])->middleware('throttle:scan-code')->name('pos.unlock');
+    Route::post('/pos/app', [PosAppController::class, 'open'])->name('pos.app.open'); // hands over to the POS inside the phone app
+    Route::post('/pos/lock', [PosLockController::class, 'lock'])->name('pos.lock.store');
+    Route::middleware('pos.unlocked')->group(function () {
+        Route::get('/pos', [SaleController::class, 'pos'])->name('sales.pos');
+        Route::post('/pos/checkout', [SaleController::class, 'checkout'])->name('sales.checkout');
+        Route::get('/pos/sales', [SaleController::class, 'posSales'])->name('pos.sales');
+        Route::get('/pos/preorders', [PosPreorderController::class, 'search'])->name('pos.preorders.search');
+        Route::get('/pos/preorders/{order}', [PosPreorderController::class, 'show'])->name('pos.preorders.show');
+        Route::post('/pos/preorders/{order}/collect', [PosPreorderController::class, 'collect'])->name('pos.preorders.collect');
+        // Joint events: one POS for the products of every partner store
+        Route::get('/sales/events/{event}/joint-pos', [JointEventController::class, 'pos'])->name('sales.events.jointPos');
+        Route::post('/sales/events/{event}/joint-checkout', [JointEventController::class, 'checkout'])->name('sales.events.jointCheckout');
+    });
     Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
+    Route::get('/sales/tax-report', [TaxReportController::class, 'index'])->name('sales.tax');
+    Route::get('/sales/tax-report/csv', [TaxReportController::class, 'csv'])->name('sales.tax.csv');
 
     //Pre-orders
     Route::get('/preorders', [PreorderSessionController::class, 'index'])->name('preorders.index');
@@ -83,9 +149,20 @@ Route::middleware(['auth', 'store'])->group(function () {
     Route::post('/preorders/{session}/link', [PreorderSessionController::class, 'regenerateLink'])->name('preorders.link');
     Route::get('/preorders/{session}/slips', [PreorderSessionController::class, 'slips'])->name('preorders.slips');
     Route::get('/preorders/{session}/summary', [PreorderSessionController::class, 'summaryPdf'])->name('preorders.summary');
+    // Quotes & Invoices
+    Route::get('/sales/quotations', [QuotationController::class, 'index'])->name('sales.quotations.index');
+    Route::get('/sales/quotations/create', [QuotationController::class, 'create'])->name('sales.quotations.create');
+    Route::post('/sales/quotations', [QuotationController::class, 'store'])->name('sales.quotations.store');
+    Route::get('/sales/quotations/{quotation}/edit', [QuotationController::class, 'edit'])->name('sales.quotations.edit');
+    Route::put('/sales/quotations/{quotation}', [QuotationController::class, 'update'])->name('sales.quotations.update');
+    Route::post('/sales/quotations/{quotation}/decline', [QuotationController::class, 'toggleDeclined'])->name('sales.quotations.decline');
+    Route::get('/sales/quotations/{quotation}/pdf', [QuotationController::class, 'pdf'])->name('sales.quotations.pdf');
     Route::get('/sales/invoices', [InvoiceController::class, 'index'])->name('sales.invoices.index');
     Route::get('/sales/invoices/create', [InvoiceController::class, 'create'])->name('sales.invoices.create');
     Route::post('/sales/invoices', [InvoiceController::class, 'store'])->name('sales.invoices.store');
+    Route::get('/sales/invoices/{sale}/edit', [InvoiceController::class, 'edit'])->name('sales.invoices.edit');
+    Route::put('/sales/invoices/{sale}', [InvoiceController::class, 'update'])->name('sales.invoices.update');
+    Route::get('/sales/versions/{version}/pdf', [DocumentVersionController::class, 'pdf'])->name('sales.versions.pdf');
     Route::get('/sales/events', [SalesEventController::class, 'index'])->name('sales.events.index');
     Route::post('/sales/events', [SalesEventController::class, 'store'])->name('sales.events.store');
     Route::get('/sales/events/{event}', [SalesEventController::class, 'show'])->name('sales.events.show');
@@ -96,11 +173,10 @@ Route::middleware(['auth', 'store'])->group(function () {
     // Joint events: the host sells for partner stores and settles with them afterwards
     Route::post('/sales/events/{event}/partners/{partner}/settle', [JointEventController::class, 'settle'])->name('sales.events.partners.settle');
     Route::put('/sales/events/{event}/products', [JointEventController::class, 'saveProducts'])->name('sales.events.products.save');
-    Route::get('/sales/events/{event}/joint-pos', [JointEventController::class, 'pos'])->name('sales.events.jointPos');
-    Route::post('/sales/events/{event}/joint-checkout', [JointEventController::class, 'checkout'])->name('sales.events.jointCheckout');
     Route::get('/sales/joint/{joint}/receipt', [JointEventController::class, 'receipt'])->name('sales.joint.receipt');
     Route::post('/sales/joint/{joint}/proof', [JointEventController::class, 'proof'])->name('sales.joint.proof');
     Route::get('/sales/{sale}/invoice', [InvoiceController::class, 'pdf'])->name('sales.invoice');
+    Route::get('/sales/{sale}/receipt/a4', [InvoiceController::class, 'receiptPdf'])->name('sales.receipt.a4');
     Route::post('/sales/{sale}/payments', [InvoiceController::class, 'addPayment'])->name('sales.payments.store');
     Route::delete('/sales/{sale}/payments/{payment}', [InvoiceController::class, 'deletePayment'])->name('sales.payments.destroy');
     Route::post('/sales/{sale}/payments/{payment}/proof', [PaymentProofController::class, 'store'])->name('sales.payments.proof.store');
@@ -108,7 +184,7 @@ Route::middleware(['auth', 'store'])->group(function () {
     Route::delete('/sales/{sale}/payments/{payment}/proof', [PaymentProofController::class, 'destroy'])->name('sales.payments.proof.destroy');
     Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
     Route::get('/sales/{sale}/receipt', [SaleController::class, 'receipt'])->name('sales.receipt');
-    Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->name('sales.void');
+    Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->middleware('throttle:scan-code')->name('sales.void');
 
     //Inventory
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');

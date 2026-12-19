@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { Eye, FileText, Plus, Search } from 'lucide-react';
+import { Eye, FileText, Plus, ReceiptText, Search } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent } from '@/Components/ui/card';
 import { Input } from '@/Components/ui/input';
@@ -13,6 +13,7 @@ import {
     TableRow,
 } from '@/Components/ui/table';
 import InventoryPage from '@/Components/inventory/InventoryPage';
+import { QuoteInvoiceTabs } from '@/Components/LinkTabs';
 import SaleDetailDialog from '@/Components/sales/SaleDetailDialog';
 import VoidSaleDialog from '@/Components/sales/VoidSaleDialog';
 import { PaymentStatusBadge } from '@/Components/sales/SaleBadges';
@@ -47,9 +48,8 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
 
     return (
         <InventoryPage
-            title="Invoices"
+            title="Quotes & Invoices"
             description="Invoices issued to customers and what is still owed."
-            backHref={route('sales.index')}
             actions={(
                 <Button asChild>
                     <Link href={route('sales.invoices.create')}>
@@ -59,6 +59,8 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
                 </Button>
             )}
         >
+            <QuoteInvoiceTabs current="invoices" />
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Stat label="Outstanding" value={`RM ${formatMoney(summary.outstanding)}`} hint={`${summary.outstanding_count} invoice${summary.outstanding_count === 1 ? '' : 's'} unpaid`} strong />
                 <Stat label="Overdue" value={`RM ${formatMoney(summary.overdue)}`} hint={`${summary.overdue_count} past due date`} alert={summary.overdue > 0} />
@@ -98,7 +100,7 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
                             <TableHead className="text-right">Total (RM)</TableHead>
                             <TableHead className="text-right">Balance (RM)</TableHead>
                             <TableHead>Status</TableHead>
-                            <TableHead className="w-24 pr-4 text-right">Actions</TableHead>
+                            <TableHead className="w-32 pr-4 text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -110,7 +112,7 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
                                         <button type="button" onClick={() => setViewing(inv)} className={cn('font-medium underline-offset-4 hover:underline', voided && 'line-through')}>
                                             {inv.receipt_no}
                                         </button>
-                                        <div className="text-xs text-muted-foreground">{formatDate(inv.sale_date)}</div>
+                                        <div className="text-xs text-muted-foreground">{formatDate(inv.sale_date)}{inv.version > 1 && ` · Rev. ${inv.version}`}</div>
                                     </TableCell>
                                     <TableCell>
                                         <div>{inv.customer_company || inv.customer_name}</div>
@@ -128,10 +130,17 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
                                                 <Eye />
                                             </Button>
                                             <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                                <a href={route('sales.invoice', inv.id)} target="_blank" rel="noopener" aria-label="Invoice PDF">
+                                                <a href={route('sales.invoice', inv.id)} target="_blank" rel="noopener" aria-label="Invoice PDF" title="Invoice PDF">
                                                     <FileText />
                                                 </a>
                                             </Button>
+                                            {inv.payment_status !== 'unpaid' && (
+                                                <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                                                    <a href={route('sales.receipt.a4', inv.id)} target="_blank" rel="noopener" aria-label="A4 receipt" title="A4 receipt">
+                                                        <ReceiptText />
+                                                    </a>
+                                                </Button>
+                                            )}
                                         </div>
                                     </TableCell>
                                 </TableRow>

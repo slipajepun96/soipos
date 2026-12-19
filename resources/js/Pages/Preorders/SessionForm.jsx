@@ -30,7 +30,7 @@ const joinPickupTime = (from, to) => {
 
 const blankItem = (custom = false) => ({ key: `new-${nextKey++}`, id: null, custom, product_id: '', label: '', unit_quantity: '1', price: '', max_per_order: '', quota: '' });
 
-export default function SessionForm({ session = null, orderedUnits = {}, products = [], events = [] }) {
+export default function SessionForm({ session = null, orderedUnits = {}, products = [], events = [], tax = {} }) {
     const editing = !!session;
     const form = useForm({
         name: session?.name ?? '',
@@ -150,6 +150,7 @@ export default function SessionForm({ session = null, orderedUnits = {}, product
                         <CardDescription>
                             Each item is a fixed pack counted in stock units, e.g. "Twin pack" with 2 stock units each uses 2 units of the product per order. Stock is deducted when the order is collected.
                             Use a custom item for things not in your product list: the sale is recorded but no stock out.
+                            {tax.enabled && ` Prices here always include ${tax.name}: the customer pays the price they ordered at.`}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">

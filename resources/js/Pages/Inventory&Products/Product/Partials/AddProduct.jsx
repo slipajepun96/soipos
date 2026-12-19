@@ -1,5 +1,6 @@
 // import { Inertia } from '@inertiajs/inertia'; 
 import { useState, useEffect } from 'react';
+import TaxRateField from '@/Components/inventory/TaxRateField';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -48,6 +49,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
         sold_by: 'unit',
         is_bundle: false,
         bundle_items: [],
+        tax_rate: '',
     });
 
     // console.log(product_categories);
@@ -75,6 +77,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                     'sold_by',
                     'is_bundle',
                     'bundle_items',
+                    'tax_rate',
                 );
                 // Close the dialog
                 console.log('Product saved successfully');
@@ -102,6 +105,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                 'product_price',
                 'product_num_of_measure',
                 'product_low_stock_limit',
+                'tax_rate',
             );
         }
     };
@@ -378,6 +382,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     className="mt-2"
                                 />
                             </div> */}
+                            <TaxRateField value={data.tax_rate} onChange={(v) => setData('tax_rate', v)} error={errors.tax_rate} inherit="Same as category (standard rate %s)" />
                             <TrackStockField data={data} setData={setData} errors={errors} products={products} />
                         </div>
                         <PrimaryButton disabled={processing}>

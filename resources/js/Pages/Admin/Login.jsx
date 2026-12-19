@@ -11,7 +11,7 @@ export default function AdminLogin() {
 
     const signIn = () => {
         setLeaving(true);
-        window.location.assign(route('auth.google', { intent: 'admin' }));
+        window.location.assign(route('auth.google'));
     };
 
     return (
@@ -22,7 +22,7 @@ export default function AdminLogin() {
                     <div className="space-y-1">
                         <ShieldCheck className="h-8 w-8" />
                         <h1 className="text-2xl font-bold">Master admin</h1>
-                        <p className="text-sm text-muted-foreground">Manage stores and users. Sign in with your Google account.</p>
+                        <p className="text-sm text-muted-foreground">Manage companies, pricing and users. Sign in with your Google account.</p>
                     </div>
 
                     <GoogleButton onClick={signIn} disabled={leaving}>
@@ -35,7 +35,7 @@ export default function AdminLogin() {
                     )}
 
                     <p className="border-t pt-4 text-center text-xs text-muted-foreground">
-                        Store staff? <Link href={route('login')} className="underline hover:text-foreground">Store login</Link>
+                        Company owner or staff? <Link href={route('login')} className="underline hover:text-foreground">Store login</Link>
                     </p>
                 </div>
             </div>

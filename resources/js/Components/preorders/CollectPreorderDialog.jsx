@@ -9,6 +9,7 @@ import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { formatDate, formatMoney } from '@/lib/format';
+import { cashRounding, cashTotal } from '@/lib/tax';
 import { cn } from '@/lib/utils';
 import { PaymentProofInput, PROOF_METHODS, attachProofToNewSale } from '@/Components/sales/PaymentProof';
 import DuitNowQr from '@/Components/sales/DuitNowQr';
@@ -116,11 +117,12 @@ function CollectStep({ order, paymentMethods, duitnowQr, bankAccount, onBack, on
     const [processing, setProcessing] = useState(false);
     const buttonRef = useRef(null);
 
-    const total = order.total;
+    const pending = order.status === 'pending';
     const isCash = method === 'Cash';
+    const rounding = isCash && pending ? cashRounding(order.total) : 0;
+    const total = isCash && pending ? cashTotal(order.total) : order.total;
     const paid = isCash ? Number(tendered || 0) : total;
     const change = round2(paid - total);
-    const pending = order.status === 'pending';
     const canCollect = pending && !processing && (!isCash || paid >= total);
 
     const collect = async () => {
@@ -169,6 +171,9 @@ function CollectStep({ order, paymentMethods, duitnowQr, bankAccount, onBack, on
                             <span className="tabular-nums">{formatMoney(l.line_total)}</span>
                         </div>
                     ))}
+                    {rounding !== 0 && (
+                        <div className="flex justify-between gap-3 text-muted-foreground"><span>Rounding (cash)</span><span className="tabular-nums">{formatMoney(rounding)}</span></div>
+                    )}
                     <div className="flex justify-between border-t pt-2 text-base font-semibold">
                         <span>Total</span>
                         <span className="tabular-nums">RM {formatMoney(total)}</span>

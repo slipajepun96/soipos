@@ -1,14 +1,17 @@
-import { useForm } from '@inertiajs/react';
-import { Building2, Landmark, Mail, MapPin, Phone, QrCode, ReceiptText, Store } from 'lucide-react';
+import { useForm, usePage } from '@inertiajs/react';
+import { Building2, ImageIcon, Landmark, Mail, MapPin, Phone, QrCode, ReceiptText, Store } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Input } from '@/Components/ui/input';
 import { Textarea } from '@/Components/ui/textarea';
 import InventoryPage from '@/Components/inventory/InventoryPage';
 import FormField from '@/Components/inventory/FormField';
+import SettingsTabs from '@/Components/settings/SettingsTabs';
 import DuitNowQrUpload from '@/Components/settings/DuitNowQrUpload';
+import LogoUpload from '@/Components/settings/LogoUpload';
 
-export default function SystemConfigurationIndex({ settings }) {
+export default function SystemConfigurationIndex({ settings, logo }) {
+    const isOwner = !!usePage().props.company?.is_owner;
     const form = useForm({
         store_name: settings.store_name ?? '',
         company_name: settings.company_name ?? '',
@@ -36,6 +39,7 @@ export default function SystemConfigurationIndex({ settings }) {
 
     return (
         <InventoryPage title="Settings" description="Store, company and bank details shown on receipts and invoices.">
+            <SettingsTabs current="store" />
             <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="space-y-6">
                     <Card>
@@ -79,6 +83,16 @@ export default function SystemConfigurationIndex({ settings }) {
                             <FormField label="Email" htmlFor="email" error={errors.email}>
                                 <Input {...field('email')} type="email" placeholder="e.g. hello@store.com" />
                             </FormField>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><ImageIcon className="h-4 w-4" />Logo</CardTitle>
+                            <CardDescription>The company&apos;s logo, shared by all its stores.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <LogoUpload current={logo} canEdit={isOwner} />
                         </CardContent>
                     </Card>
 
@@ -132,10 +146,11 @@ export default function SystemConfigurationIndex({ settings }) {
                     </div>
                 </div>
 
-                <div className="lg:sticky lg:top-20 lg:self-start">
+                <div className="lg:sticky lg:top-6 lg:self-start">
                     <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Receipt preview</p>
                     <div className="rounded-lg border bg-background p-5 font-mono text-xs shadow-sm">
                         <div className="space-y-0.5 text-center">
+                            {logo && <img src={logo} alt="" className="mx-auto mb-2 max-h-12 max-w-[60%] object-contain grayscale" />}
                             <p className="text-sm font-bold">{data.store_name || 'Store name'}</p>
                             {data.company_name && (
                                 <p>

@@ -58,6 +58,7 @@
             <table class="head">
                 <tr>
                     <td style="width: 58%">
+                        @include('pdf.partials.logo', ['shop' => $shop, 'width' => 90, 'height' => 28, 'gap' => 3])
                         <div class="shop muted">{{ $shop['store_name'] }} · Pre-order</div>
                         <div class="name">{{ $order->customer_name }}</div>
                         <div class="phone">{{ $order->customer_phone }}</div>

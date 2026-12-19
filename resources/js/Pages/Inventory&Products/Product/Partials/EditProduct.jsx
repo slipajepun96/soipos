@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import TaxRateField from '@/Components/inventory/TaxRateField';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -45,6 +46,7 @@ export default function EditProduct({ product, product_categories, products = []
         is_bundle: !!product.is_bundle,
         sold_by: product.sold_by || 'unit',
         bundle_items: bundleItemsOf(product),
+        tax_rate: product.tax_rate ?? '',
     });
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -68,6 +70,7 @@ export default function EditProduct({ product, product_categories, products = []
             is_bundle: !!product.is_bundle,
             sold_by: product.sold_by || 'unit',
             bundle_items: bundleItemsOf(product),
+            tax_rate: product.tax_rate ?? '',
         });
     }, [product, setData]);
 
@@ -261,6 +264,7 @@ export default function EditProduct({ product, product_categories, products = []
                                 </Select>
                                 <InputError message={errors.product_category_id} className="mt-2" />
                             </div>
+                            <TaxRateField value={data.tax_rate} onChange={(v) => setData('tax_rate', v)} error={errors.tax_rate} inherit="Same as category (standard rate %s)" />
                             <TrackStockField data={data} setData={setData} errors={errors} products={products} selfId={product.id} />
                         </div>
                         <PrimaryButton disabled={processing}>Update</PrimaryButton>

@@ -2,47 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Preorder;
-use App\Models\Product;
-use App\Models\ProductCategory;
 use App\Models\Sale;
 use App\Models\SalePayment;
-use App\Models\SalesEvent;
 use App\Models\Setting;
-use App\Models\StockDoc;
 use App\Services\SaleService;
-use App\Services\StockLedger;
+use App\Support\Barcode;
+use App\Support\Logo;
+use App\Support\PosData;
+use App\Support\PosLock;
+use App\Support\Tax;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class SaleController extends Controller
 {
-    public function __construct(private StockLedger $ledger, private SaleService $sales)
+    public function __construct(private SaleService $sales)
     {
     }
 
     /** The POS register screen. */
     public function pos()
     {
-        return Inertia::render('Sales/Pos', [
-            'products' => Product::where('is_active', '1')
-                ->orderBy('product_name')
-                ->get(['id', 'product_name', 'product_sku_code', 'product_code', 'product_unit',
-                    'product_num_of_measure', 'product_price', 'product_img_address', 'product_category_id', 'track_stock', 'is_bundle', 'sold_by']),
-            'categories' => ProductCategory::orderBy('product_categories_name')
-                ->get(['id', 'product_categories_name']),
-            'availableStock' => $this->ledger->saleableMap(),
-            'paymentMethods' => Sale::PAYMENT_METHODS,
-            'duitnowQr' => Setting::store()['duitnow_qr'],
-            'bankAccount' => Setting::bankAccount(),
-            'events' => SalesEvent::where('status', 'open')->orderBy('start_date')->get(['id', 'name', 'location', 'start_date', 'end_date']),
-        ]);
+        return Inertia::render('Sales/Pos', PosData::get());
     }
 
     public function checkout(Request $request): JsonResponse
@@ -51,6 +35,13 @@ class SaleController extends Controller
         unset($validated['sale_date']); // POS sales are always dated today
 
         return response()->json(['sale' => $this->sales->create($validated)], 201);
+    }
+
+    /** Today's sales, to reprint or void from the POS (cashiers have no Sales page). */
+    public function posSales(): JsonResponse
+    {
+        return response()->json(['sales' => Sale::whereDate('sale_date', today())->latest()
+            ->get(['id', 'receipt_no', 'document_type', 'status', 'total', 'amount_paid', 'payment_method', 'cashier_name', 'created_at'])]);
     }
 
     /** Sales history with daily totals. */
@@ -84,11 +75,14 @@ class SaleController extends Controller
         return Inertia::render('Sales/SalesIndex', [
             'filters' => ['from' => $from, 'to' => $to],
             'sales' => $sales,
+            'showTaxReport' => Tax::current()['enabled'] || Sale::whereNotNull('tax_lines')->exists(),
             'summary' => [
                 'count' => $completed->count(),
                 'gross' => round($completed->sum('subtotal'), 2),
                 'discount' => round($completed->sum('discount'), 2),
                 'net' => round($completed->sum('total'), 2),
+                'tax' => round($completed->sum('tax_total'), 2),
+                'service_charge' => round($completed->sum('service_charge'), 2),
                 'on_credit' => round($completed->sum('balance_due'), 2),
                 'collected' => round($collected->sum('total'), 2),
                 'voided' => $sales->where('status', 'voided')->count(),
@@ -103,7 +97,7 @@ class SaleController extends Controller
 
     public function show(Sale $sale): JsonResponse
     {
-        return response()->json(['sale' => $sale->load('items', 'payments')]);
+        return response()->json(['sale' => $sale->load('items', 'payments', 'versions')]);
     }
 
     /** 80mm thermal receipt, shown inline so the browser can print it. */
@@ -111,10 +105,14 @@ class SaleController extends Controller
     {
         $sale->load('items', 'payments');
         $shop = Setting::store();
-        $height = 300
+        $height = 300 + Barcode::PRINT_HEIGHT + Logo::receiptSpace($shop['logo'])
             + $sale->items->count() * 30
             + $sale->payments->count() * 14
             + ($sale->discount > 0 ? 14 : 0)
+            + ($sale->service_charge > 0 ? 14 : 0)
+            + ($sale->rounding != 0 ? 14 : 0)
+            + count($sale->taxRows()) * 14
+            + ($sale->tax_reg_no ? 12 : 0)
             + ($sale->balance_due > 0 ? 28 : 0)
             + ($shop['email'] ? 12 : 0)
             + substr_count((string) $shop['address'], "\n") * 12
@@ -126,39 +124,14 @@ class SaleController extends Controller
             ->stream("{$sale->receipt_no}.pdf");
     }
 
+    /** Anyone selling may ask to void; a manager of this store approves it by scanning their code. */
     public function void(Request $request, Sale $sale): RedirectResponse
     {
-        $validated = $request->validate(['reason' => ['required', 'string', 'max:255']]);
-
-        DB::transaction(function () use ($sale, $validated) {
-            $sale = Sale::lockForUpdate()->findOrFail($sale->id);
-            if ($sale->status === 'voided') {
-                throw ValidationException::withMessages(['reason' => 'This sale is already voided.']);
-            }
-
-            $doc = $sale->stock_doc_num
-                ? StockDoc::where('stock_doc_num', $sale->stock_doc_num)->lockForUpdate()->first()
-                : null;
-            if ($doc) {
-                $this->ledger->deleteDocument($doc); // returns the items to stock
-            }
-
-            // A voided pre-order collection goes back to the pending list.
-            Preorder::where('sale_id', $sale->id)->update([
-                'status' => 'pending', 'sale_id' => null, 'collected_at' => null, 'collected_by' => null,
-            ]);
-
-            $sale->update([
-                'status' => 'voided',
-                'void_reason' => $validated['reason'],
-                'voided_by' => Auth::user()?->name,
-                'voided_at' => now(),
-            ]);
-        });
+        $this->sales->voidWithApproval($sale, $request->all(), PosLock::scannedBy($request) ?? $request->user()); // whoever is at the counter
 
         return back()->with([
             'type' => 'success',
-            'message' => ucfirst($sale->document_type) . " {$sale->receipt_no} voided and stock returned.",
+            'message' => ($sale->document_type === 'invoice' ? 'Invoice' : 'Cash sale') . " {$sale->receipt_no} voided and stock returned.",
         ]);
     }
 }

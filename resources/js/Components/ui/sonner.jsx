@@ -1,12 +1,13 @@
 import { Toaster as Sonner } from 'sonner';
 
-/** shadcn Sonner toaster, black & white. */
+/** shadcn Sonner toaster. */
 const Toaster = (props) => (
     <Sonner
         theme="light"
         className="toaster group"
         position="top-center"
-        offset="calc(env(safe-area-inset-top, 0px) + 16px)"
+        offset="calc(var(--ion-safe-area-top) + 16px)"
+        mobileOffset={{ top: 'calc(var(--ion-safe-area-top) + 16px)' }}
         closeButton
         toastOptions={{
             classNames: {

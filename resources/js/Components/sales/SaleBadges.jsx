@@ -12,7 +12,7 @@ export function PaymentStatusBadge({ sale }) {
 export function DocTypeBadge({ sale }) {
     return (
         <Badge variant="outline" className="font-normal">
-            {sale.document_type === 'invoice' ? 'Invoice' : 'Receipt'}
+            {sale.document_type === 'invoice' ? 'Invoice' : 'Cash sale'}
         </Badge>
     );
 }

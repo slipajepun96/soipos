@@ -51,23 +51,24 @@ async function startDecoder(stream, video, onCode) {
 
 /**
  * Camera barcode scanner. `onDetected(code)` returns { ok, message } so the dialog can
- * show what happened. In continuous mode the camera stays open for the next item.
+ * show what happened. In continuous mode the camera stays open for the next item;
+ * `single` closes it after the first accepted code.
  */
-export default function BarcodeScannerDialog({ open, onOpenChange, onDetected }) {
+export default function BarcodeScannerDialog({ open, onOpenChange, onDetected, single = false, title = 'Scan barcode', description = 'Point the camera at the product barcode.' }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="gap-3 p-4 sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Scan barcode</DialogTitle>
-                    <DialogDescription>Point the camera at the product barcode.</DialogDescription>
+                    <DialogTitle>{title}</DialogTitle>
+                    <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
-                {open && <Scanner onDetected={onDetected} onClose={() => onOpenChange(false)} />}
+                {open && <Scanner single={single} onDetected={onDetected} onClose={() => onOpenChange(false)} />}
             </DialogContent>
         </Dialog>
     );
 }
 
-function Scanner({ onDetected, onClose }) {
+function Scanner({ onDetected, onClose, single }) {
     const videoRef = useRef(null);
     const trackRef = useRef(null);
     const lastRef = useRef({ code: null, at: 0 });
@@ -109,7 +110,7 @@ function Scanner({ onDetected, onClose }) {
             clearTimeout(clearResult);
             clearResult = setTimeout(() => setResult(null), 2000);
 
-            if (outcome.ok && !continuousRef.current) onCloseRef.current();
+            if (outcome.ok && (single || !continuousRef.current)) onCloseRef.current();
         };
 
         (async () => {
@@ -157,7 +158,7 @@ function Scanner({ onDetected, onClose }) {
             <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-6 text-center">
                 <CameraOff className="h-8 w-8 text-muted-foreground" />
                 <p className="text-sm">{error}</p>
-                <p className="text-xs text-muted-foreground">You can still type or scan into the search box with a USB / Bluetooth scanner.</p>
+                <p className="text-xs text-muted-foreground">You can still type the code, or scan it with a USB / Bluetooth scanner.</p>
                 <Button variant="outline" onClick={onClose}>Close</Button>
             </div>
         );
@@ -199,7 +200,7 @@ function Scanner({ onDetected, onClose }) {
             </div>
 
             <div className="flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-sm">
+                <label className={cn('flex items-center gap-2 text-sm', single && 'invisible')}>
                     <input
                         type="checkbox"
                         className="rounded border-input"
@@ -209,7 +210,7 @@ function Scanner({ onDetected, onClose }) {
                     Keep scanning after each item
                 </label>
                 <Button onClick={onClose}>
-                    <Camera />Done
+                    {single ? 'Cancel' : <><Camera />Done</>}
                 </Button>
             </div>
         </div>

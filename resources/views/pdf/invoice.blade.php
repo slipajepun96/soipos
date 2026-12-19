@@ -2,16 +2,38 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Invoice {{ $sale->receipt_no }}</title>
+    @php
+        // Also prints quotations (no payments) and A4 receipts ($isReceipt): same layout.
+        $isQuote = $sale instanceof \App\Models\Quotation;
+        $isReceipt ??= false;
+        $isCashSale = $isReceipt && $sale->document_type !== 'invoice'; // paid on the spot at the POS
+        $title = match (true) {
+            $isQuote => 'Quotation',
+            $isCashSale => 'Cash Sale',
+            $isReceipt => 'Receipt',
+            default => 'Invoice',
+        };
+        $number = $isQuote ? $sale->quote_no : $sale->receipt_no;
+    @endphp
+    <title>{{ $title }} {{ $number }}</title>
     @php
         $money = fn ($v) => number_format((float) $v, 2);
         $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ','), '0'), '.');
         $date = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d/m/Y') : '-';
         $voided = $sale->status === 'voided';
-        $statusLabel = $voided ? 'VOID' : match ($sale->payment_status) {
+        $replaced ??= null; // set when printing an old version
+        $statusClass = $replaced ? 'superseded' : ($voided ? 'void' : match ($sale->payment_status) {
+            'paid' => 'paid',
+            'partial' => $sale->is_overdue ? 'overdue' : 'partial',
+            default => $sale->is_overdue ? 'overdue' : 'unpaid',
+        });
+        $statusLabel = match ($statusClass) {
+            'superseded' => 'SUPERSEDED',
+            'void' => 'VOID',
             'paid' => 'PAID',
             'partial' => 'PARTIALLY PAID',
-            default => $sale->is_overdue ? 'OVERDUE' : 'UNPAID',
+            'overdue' => $sale->payment_status === 'partial' ? 'PARTIALLY PAID · OVERDUE' : 'OVERDUE',
+            default => 'UNPAID',
         };
     @endphp
     <style>
@@ -35,12 +57,18 @@
         .top td { padding: 0; }
         .store { font-size: 18px; font-weight: bold; }
         .title { font-size: 26px; font-weight: bold; letter-spacing: 2px; }
-        .status { border: 1.5px solid #0a0a0a; display: inline-block; font-size: 10px; font-weight: bold; letter-spacing: 1px; margin-top: 6px; padding: 3px 8px; }
+        .status { border: 1px solid; border-radius: 12px; display: inline-block; font-size: 9px; font-weight: bold; letter-spacing: 1px; margin-top: 8px; padding: 4px 12px; }
+        .status-paid { background: #dcfce7; border-color: #86efac; color: #166534; }
+        .status-partial { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+        .status-unpaid { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+        .status-overdue { background: #dc2626; border-color: #dc2626; color: #ffffff; }
+        .status-void, .status-superseded { background: #f5f5f5; border-color: #d4d4d4; color: #525252; }
         .rule { border-top: 2px solid #0a0a0a; margin: 18px 0 14px; }
         .label { color: #737373; font-size: 8px; font-weight: bold; letter-spacing: .5px; text-transform: uppercase; }
         .meta td { padding: 2px 0; }
         .items { margin-top: 22px; }
         .items th { border-bottom: 1.5px solid #0a0a0a; font-size: 8px; padding: 6px 6px; text-align: left; text-transform: uppercase; }
+        .items th.right { text-align: right; }
         .items td { border-bottom: 1px solid #e5e5e5; padding: 8px 6px; }
         .totals { margin-top: 10px; }
         .totals td { padding: 4px 6px; }
@@ -60,6 +88,7 @@
     <table class="top">
         <tr>
             <td style="width: 60%">
+                @include('pdf.partials.logo', ['shop' => $shop, 'width' => 170, 'height' => 60])
                 <div class="store">{{ $shop['store_name'] }}</div>
                 @if ($shop['company_name'])
                     <div class="bold">{{ $shop['company_name'] }}@if ($shop['company_reg_no']) <span class="muted" style="font-weight: normal">({{ $shop['company_reg_no'] }})</span>@endif</div>
@@ -70,10 +99,12 @@
                     @if ($shop['phone'] && $shop['email']) &middot; @endif
                     @if ($shop['email']){{ $shop['email'] }}@endif
                 </div>
+                @if ($sale->tax_reg_no)<div class="muted">{{ $sale->tax_name }} No: {{ $sale->tax_reg_no }}</div>@endif
             </td>
             <td class="right" style="width: 40%">
-                <div class="title">INVOICE</div>
-                <div class="status">{{ $statusLabel }}</div>
+                <div class="title">{{ strtoupper($title) }}</div>
+                @if ($replaced || ! $isQuote)<div class="status status-{{ $statusClass }}">{{ $statusLabel }}</div>@endif
+                @if ($replaced)<div class="muted" style="margin-top: 4px">Replaced by revision {{ $replaced->version + 1 }} on {{ $replaced->created_at->format('d/m/Y') }}</div>@endif
             </td>
         </tr>
     </table>
@@ -83,7 +114,7 @@
     <table>
         <tr>
             <td style="width: 55%">
-                <div class="label">Bill to</div>
+                <div class="label">{{ $isQuote ? 'Quotation for' : ($isCashSale ? 'Sold to' : ($isReceipt ? 'Received from' : 'Bill to')) }}</div>
                 <div class="bold" style="font-size: 12px">{{ $sale->customer_company ?: $sale->customer_name }}</div>
                 @if ($sale->customer_company && $sale->customer_name)<div>Attn: {{ $sale->customer_name }}</div>@endif
                 @if ($sale->customer_address)<div>{!! nl2br(e($sale->customer_address)) !!}</div>@endif
@@ -92,11 +123,26 @@
             </td>
             <td style="width: 45%">
                 <table class="meta">
-                    <tr><td class="label">Invoice no.</td><td class="right bold">{{ $sale->receipt_no }}</td></tr>
-                    <tr><td class="label">Invoice date</td><td class="right">{{ $date($sale->sale_date) }}</td></tr>
-                    <tr><td class="label">Due date</td><td class="right">{{ $date($sale->due_date ?? $sale->sale_date) }}</td></tr>
-                    @if ($sale->cashier_name)<tr><td class="label">Issued by</td><td class="right">{{ $sale->cashier_name }}</td></tr>@endif
-                    <tr><td class="label">Balance due</td><td class="right bold">{{ $voided ? '—' : 'RM ' . $money($sale->balance_due) }}</td></tr>
+                    @if ($isQuote)
+                        <tr><td class="label">Quotation no.</td><td class="right bold">{{ $number }}</td></tr>
+                        @if ($replaced || $sale->version > 1)<tr><td class="label">Revision</td><td class="right bold">{{ $sale->version }}</td></tr>@endif
+                        <tr><td class="label">Date</td><td class="right">{{ $date($sale->quote_date) }}</td></tr>
+                        <tr><td class="label">Valid until</td><td class="right bold">{{ $date($sale->valid_until) }}</td></tr>
+                        @if ($sale->created_by)<tr><td class="label">Prepared by</td><td class="right">{{ $sale->created_by }}</td></tr>@endif
+                    @else
+                        <tr><td class="label">{{ $isCashSale ? 'Cash sale no.' : 'Invoice no.' }}</td><td class="right bold">{{ $sale->receipt_no }}</td></tr>
+                        @if ($replaced || $sale->version > 1)<tr><td class="label">Revision</td><td class="right bold">{{ $sale->version }}</td></tr>@endif
+                        @if ($isReceipt)
+                            <tr><td class="label">{{ $isCashSale ? 'Date' : ($sale->payments->count() > 1 ? 'Last payment' : 'Payment date') }}</td><td class="right">{{ $date($sale->payments->last()?->payment_date ?? $sale->sale_date) }}</td></tr>
+                        @else
+                            <tr><td class="label">Invoice date</td><td class="right">{{ $date($sale->sale_date) }}</td></tr>
+                            <tr><td class="label">Due date</td><td class="right">{{ $date($sale->due_date ?? $sale->sale_date) }}</td></tr>
+                        @endif
+                        @if ($sale->quotation)<tr><td class="label">Quotation</td><td class="right">{{ $sale->quotation->quote_no }}</td></tr>@endif
+                        @if ($sale->cashier_name)<tr><td class="label">Issued by</td><td class="right">{{ $sale->cashier_name }}</td></tr>@endif
+                        @if ($isReceipt)<tr><td class="label">Amount received</td><td class="right bold">{{ $voided ? '—' : 'RM ' . $money($sale->amount_paid) }}</td></tr>@endif
+                        @unless ($replaced || $isReceipt)<tr><td class="label">Balance due</td><td class="right bold">{{ $voided ? '—' : 'RM ' . $money($sale->balance_due) }}</td></tr>@endunless
+                    @endif
                 </table>
             </td>
         </tr>
@@ -120,8 +166,9 @@
                         <div class="bold">{{ $item->option_label ?: trim($item->product_name.' '.$item->product_size) }}</div>
                         @if ($item->option_label && $item->product_id)<div class="muted">{{ trim($item->product_name.' '.$item->product_size) }}</div>@endif
                         @if ($item->product_sku_code)<div class="muted">SKU {{ $item->product_sku_code }}</div>@endif
+                        @if ($sale->tax_name && $item->tax_rate == 0)<div class="muted">No {{ $sale->tax_name }}</div>@endif
                     </td>
-                    <td class="right">{{ $qty($item->quantity) }}{{ strtolower((string) $item->product_unit) === 'kg' ? ' kg' : '' }}</td>
+                    <td class="right">{{ $qty($item->quantity) }}{{ $item->isWeighed() ? ' kg' : '' }}</td>
                     <td class="right">{{ $money($item->unit_price) }}</td>
                     <td class="right">{{ $money($item->line_total) }}</td>
                 </tr>
@@ -138,12 +185,26 @@
         @if ($sale->discount > 0)
             <tr><td></td><td>Discount</td><td class="right">-{{ $money($sale->discount) }}</td></tr>
         @endif
+        @if ($sale->service_charge > 0)
+            <tr><td></td><td>Service charge {{ \App\Support\Tax::percent($sale->service_charge_rate) }}</td><td class="right">{{ $money($sale->service_charge) }}</td></tr>
+        @endif
+        @foreach ($sale->tax_inclusive ? [] : $sale->taxRows() as $row)
+            <tr><td></td><td>{{ $row['label'] }}</td><td class="right">{{ $money($row['amount']) }}</td></tr>
+        @endforeach
+        @if ($sale->rounding != 0)
+            <tr><td></td><td>Rounding (cash)</td><td class="right">{{ $money($sale->rounding) }}</td></tr>
+        @endif
         <tr class="grand"><td></td><td>Total (RM)</td><td class="right">{{ $money($sale->total) }}</td></tr>
-        <tr><td></td><td>Amount paid</td><td class="right">{{ $money($sale->amount_paid) }}</td></tr>
-        <tr class="due"><td style="background: #fff"></td><td>Balance due (RM)</td><td class="right">{{ $voided ? 'VOID' : $money($sale->balance_due) }}</td></tr>
+        @foreach ($sale->tax_inclusive ? $sale->taxRows() : [] as $row)
+            <tr><td></td><td class="muted">{{ $row['label'] }}</td><td class="right muted">{{ $money($row['amount']) }}</td></tr>
+        @endforeach
+        @unless ($isQuote || $replaced)
+            <tr><td></td><td>Amount paid</td><td class="right">{{ $money($sale->amount_paid) }}</td></tr>
+            <tr class="due"><td style="background: #fff"></td><td>Balance due (RM)</td><td class="right">{{ $voided ? 'VOID' : $money($sale->balance_due) }}</td></tr>
+        @endunless
     </table>
 
-    @if ($sale->payments->isNotEmpty())
+    @if (! $isQuote && $sale->payments->isNotEmpty())
         <div class="section">
             <div class="label" style="margin-bottom: 4px">Payments received</div>
             <table class="payments">
@@ -160,7 +221,7 @@
         </div>
     @endif
 
-    @if (! $voided && $sale->balance_due > 0 && $shop['bank_name'] && $shop['bank_account_no'])
+    @if (! $isQuote && ! $isReceipt && ! $voided && ! $replaced && $sale->balance_due > 0 && $shop['bank_name'] && $shop['bank_account_no'])
         <div class="section">
             <div class="label" style="margin-bottom: 4px">Payment by bank transfer</div>
             <table class="meta" style="width: 55%">
@@ -188,7 +249,7 @@
 
     <div class="footer">
         {{ $shop['receipt_footer'] }}<br>
-        This is a computer-generated invoice. Generated on {{ now()->format('d/m/Y H:i') }}.
+        This is a computer-generated {{ strtolower($title) }}. Generated on {{ now()->format('d/m/Y H:i') }}.
     </div>
 </body>
 </html>

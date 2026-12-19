@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\PlatformSetting;
+use App\Services\BillingService;
+use App\Support\NativeApp;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Sign up: a new company with its first store; the person signing up becomes the owner. */
+class RegisterCompanyController extends Controller
+{
+    public function create(Request $request): Response|RedirectResponse
+    {
+        if (NativeApp::is($request)) {
+            return redirect()->route('login');
+        }
+
+        return Inertia::render('Auth/Register', [
+            'trialDays' => (int) PlatformSetting::number('trial_days'),
+            'pricing' => [
+                'base_price' => PlatformSetting::number('base_price'),
+                'extra_store_price' => PlatformSetting::number('extra_store_price'),
+                'currency' => config('billing.currency'),
+            ],
+        ]);
+    }
+
+    public function store(Request $request, BillingService $billing): RedirectResponse
+    {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate([
+            'company_name' => ['required', 'string', 'max:255'],
+            'store_name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'confirmed', Password::defaults()],
+            'accept_terms' => ['accepted'],
+        ], [
+            'company_name.required' => 'Enter your company or business name.',
+            'store_name.required' => 'Enter a name for your first store.',
+            'email.unique' => 'This email already has an account. Log in instead.',
+            'accept_terms.accepted' => 'Agree to the subscription terms to continue.',
+        ]);
+
+        [$company, $store, $user] = $billing->signUp(trim($data['company_name']), trim($data['store_name']), [
+            'name' => trim($data['name']),
+            'email' => $data['email'],
+            'password' => $data['password'],
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+        $request->session()->put('store_id', $store->id);
+        $user->forceFill(['last_store_id' => $store->id])->save();
+
+        $trial = $company->trial_ends_at?->format('j M Y');
+
+        return redirect()->route('setup.show')->with(['type' => 'success', 'message' => "Welcome to SoiPOS! {$company->name} is ready".($trial ? ", free until {$trial}." : '.')]);
+    }
+}

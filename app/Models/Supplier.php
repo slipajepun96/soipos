@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\BelongsToStore;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Notifications\Notifiable;
@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 class Supplier extends Model
 {
-    use BelongsToStore;
+    use BelongsToCompany;
     use HasFactory, Notifiable;
 
     protected $keyType = 'string'; // Set the key type to UUID

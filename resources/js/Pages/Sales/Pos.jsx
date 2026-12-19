@@ -1,8 +1,10 @@
 import { cloneElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { errorMessage } from '@/lib/notifications';
+import { PosStatus, checkout, lock, printReceipt as printSaleReceipt, refreshStock, unlock } from '@/lib/posBackend';
 import {
     ArrowLeft,
     Banknote,
@@ -17,6 +19,7 @@ import {
     History,
     PackageCheck,
     Landmark,
+    LockKeyhole,
     Minus,
     Plus,
     Printer,
@@ -42,11 +45,15 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import CollectPreorderDialog from '@/Components/preorders/CollectPreorderDialog';
 import BarcodeScannerDialog from '@/Components/sales/BarcodeScannerDialog';
 import { formatDate, formatKg, formatMoney, formatQty, formatUnits, isWeighed, productLabel, wholeUnits } from '@/lib/format';
+import ProductTile from '@/Components/sales/ProductTile';
 import WeightDialog from '@/Components/sales/WeightDialog';
+import TodaySalesDialog from '@/Components/sales/TodaySalesDialog';
+import { isAccessCode, isCashier } from '@/lib/roles';
+import { addQuotes, cashRounding, cashTotal, percent, quote, taxRows } from '@/lib/tax';
 import { cn } from '@/lib/utils';
 import DuitNowQr from '@/Components/sales/DuitNowQr';
 import BankDetails from '@/Components/sales/BankDetails';
-import { PaymentProofInput, PROOF_METHODS, attachProofToNewSale } from '@/Components/sales/PaymentProof';
+import { PaymentProofInput, PROOF_METHODS } from '@/Components/sales/PaymentProof';
 
 const CART_KEY = 'soipos.pos.cart';
 const EVENT_KEY = 'soipos.pos.event';
@@ -70,7 +77,10 @@ function cashSuggestions(total) {
     return [...new Set(values.map(round2))].filter((v) => v >= total).slice(0, 5);
 }
 
-export default function Pos({ products = [], categories = [], availableStock = {}, paymentMethods = [], events = [], duitnowQr = null, bankAccount = null, joint = null }) {
+export default function Pos({ products = [], categories = [], availableStock = {}, paymentMethods = [], events = [], duitnowQr = null, bankAccount = null, joint = null, tax = {} }) {
+    const { auth, seller } = usePage().props;
+    const posOnly = isCashier(auth.user);
+    const [todayOpen, setTodayOpen] = useState(false);
     const searchRef = useRef(null);
     // Phones get a short search placeholder so it is not cut off.
     const [isPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches);
@@ -87,6 +97,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
     const [showCustomer, setShowCustomer] = useState(false);
     const [discountValue, setDiscountValue] = useState('');
     const [discountMode, setDiscountMode] = useState('amount'); // amount | percent
+    const [serviceCharge, setServiceCharge] = useState(true); // switched off per sale, e.g. a takeaway
     const [method, setMethod] = useState(paymentMethods[0] || 'Cash');
     const [tendered, setTendered] = useState('');
     const [reference, setReference] = useState('');
@@ -117,8 +128,10 @@ export default function Pos({ products = [], categories = [], availableStock = {
     }, [eventId]);
 
     useEffect(() => {
-        try { window.localStorage.setItem(cartKey, JSON.stringify(cart)); } catch { /* storage unavailable */ }
-    }, [cart]);
+        // Once paid, do not bring the cart back if the page is closed before "New sale".
+        const paid = completed && !completed.fromPreorder;
+        try { window.localStorage.setItem(cartKey, JSON.stringify(paid ? [] : cart)); } catch { /* storage unavailable */ }
+    }, [cart, completed]);
 
     useEffect(() => {
         if (!notice) return undefined;
@@ -199,8 +212,15 @@ export default function Pos({ products = [], categories = [], availableStock = {
         const q = String(code).trim().toLowerCase();
         return products.find((p) => [p.product_sku_code, p.product_code].some((v) => v && String(v).trim().toLowerCase() === q));
     };
+    // A colleague's card scanned here hands the POS over: the cart stays, the login does not change.
+    const handOver = (code) => unlock(code);
     const onScanned = (code) => {
         const product = findByCode(code);
+        if (!product && isAccessCode(code)) {
+            setScannerOpen(false);
+            handOver(code);
+            return { ok: true, message: 'Card scanned' };
+        }
         if (!product) return { ok: false, message: `No product with barcode ${code}.` };
         if (isWeighed(product)) {
             setScannerOpen(false);
@@ -239,6 +259,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
         setShowCustomer(false);
         setDiscountValue('');
         setDiscountMode('amount');
+        setServiceCharge(true);
         setMethod(paymentMethods[0] || 'Cash');
         setTendered('');
         setReference('');
@@ -253,9 +274,20 @@ export default function Pos({ products = [], categories = [], availableStock = {
     const subtotal = round2(cart.reduce((sum, l) => sum + round2(Number(l.quantity || 0) * Number(l.unit_price || 0)), 0));
     const rawDiscount = Number(discountValue || 0);
     const discount = Math.min(subtotal, round2(discountMode === 'percent' ? (subtotal * Math.min(rawDiscount, 100)) / 100 : rawDiscount));
-    const total = round2(subtotal - discount);
+    const taxPercent = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p.tax_percent])), [products]);
+    const quoteOf = (lines) => quote(
+        lines.map((l) => ({ amount: round2(Number(l.quantity || 0) * Number(l.unit_price || 0)), rate: taxPercent[l.product_id] ?? tax.rate })),
+        { discount: joint ? 0 : discount, serviceCharge, settings: tax },
+    );
+    // A joint sale is saved as one sale per store, so its tax is worked out per store too.
+    const storeTotals = joint
+        ? joint.stores.map((st) => ({ ...st, quote: quoteOf(cart.filter((l) => l.store_id === st.id)) })).filter((st) => st.quote.total > 0)
+        : [];
+    const sums = joint ? addQuotes(storeTotals.map((st) => st.quote)) : quoteOf(cart);
     const isInvoice = docType === 'invoice';
     const isCash = !payLater && method === 'Cash';
+    const rounding = isCash ? cashRounding(sums.total) : 0;
+    const total = isCash ? cashTotal(sums.total) : sums.total;
     const paid = payLater ? 0 : isCash ? Number(tendered || 0) : total;
     const change = round2(paid - total);
     const itemCount = cart.reduce((sum, l) => sum + (l.weighed ? 1 : Number(l.quantity || 0)), 0); // a weighed line counts as one item
@@ -274,7 +306,8 @@ export default function Pos({ products = [], categories = [], availableStock = {
             return;
         }
         try {
-            const { data } = await axios.post(route('sales.checkout'), {
+            const proofFile = !payLater && PROOF_METHODS.includes(method) ? proof : null;
+            const sale = await checkout({
                 document_type: docType,
                 sales_event_id: activeEvent?.id || null,
                 customer_name: customer.name || null,
@@ -285,16 +318,16 @@ export default function Pos({ products = [], categories = [], availableStock = {
                 pay_later: payLater,
                 items: validLines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: Number(l.unit_price || 0) })),
                 discount,
+                service_charge: sums.serviceCharge > 0,
+                expected_total: total,
                 payment_method: payLater ? null : method,
                 payment_reference: reference || null,
                 amount_tendered: isCash ? paid : null,
-            });
-            const proofFile = !payLater && PROOF_METHODS.includes(method) ? proof : null;
-            if (proofFile) await attachProofToNewSale(data.sale, proofFile);
-            setCompleted(data.sale);
-            toast.success(`${data.sale.document_type === 'invoice' ? 'Invoice' : 'Sale'} ${data.sale.receipt_no} saved.`);
+            }, proofFile);
+            setCompleted(sale);
+            toast.success(`${sale.document_type === 'invoice' ? 'Invoice' : 'Sale'} ${sale.receipt_no} saved${sale.offline ? ' on this device' : ''}.`);
             setMobileCartOpen(false);
-            router.reload({ only: ['availableStock'] });
+            refreshStock();
         } catch (error) {
             const bag = error.response?.data?.errors;
             setErrors(bag ? [...new Set(Object.values(bag).flat())] : [errorMessage(error)]);
@@ -311,6 +344,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
                 customer_name: customer.name || null,
                 customer_phone: customer.phone || null,
                 items: validLines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: Number(l.unit_price || 0) })),
+                expected_total: total,
                 payment_method: method,
                 payment_reference: reference || null,
                 amount_tendered: isCash ? paid : null,
@@ -327,7 +361,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
             setCompleted(data.sale);
             toast.success(`Joint sale ${data.sale.receipt_no} saved.`);
             setMobileCartOpen(false);
-            router.reload({ only: ['availableStock'] });
+            refreshStock();
         } catch (error) {
             const bag = error.response?.data?.errors;
             setErrors(bag ? [...new Set(Object.values(bag).flat())] : [errorMessage(error)]);
@@ -349,6 +383,9 @@ export default function Pos({ products = [], categories = [], availableStock = {
         if (target) {
             addToCart(target);
             setQuery('');
+        } else if (isAccessCode(q)) {
+            setQuery('');
+            handOver(q);
         } else {
             setNotice(`No single product matches "${query}".`);
         }
@@ -373,6 +410,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
             clear={() => setCart([])}
             customer={customer}
             activeEvent={activeEvent}
+            seller={seller}
             docType={docType}
             setDocType={(t) => { setDocType(t); if (t === 'receipt') setPayLater(false); }}
             payLater={payLater}
@@ -386,6 +424,12 @@ export default function Pos({ products = [], categories = [], availableStock = {
             setDiscountMode={setDiscountMode}
             subtotal={subtotal}
             discount={discount}
+            tax={tax}
+            sums={sums}
+            rounding={rounding}
+            byStore={storeTotals}
+            serviceCharge={serviceCharge}
+            setServiceCharge={setServiceCharge}
             total={total}
             itemCount={itemCount}
             paymentMethods={paymentMethods}
@@ -413,12 +457,13 @@ export default function Pos({ products = [], categories = [], availableStock = {
     );
 
     return (
-        <AuthenticatedLayout>
+        <AuthenticatedLayout fullHeight>
             <Head title="POS" />
 
-            <div className="mx-auto grid max-w-[1600px] grid-cols-[minmax(0,1fr)] lg:h-[calc(100vh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_420px]">
+            <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_420px]">
                 {/* Products */}
                 <section className="flex min-h-0 min-w-0 flex-col gap-3 px-3 pt-3 pb-safe-pos sm:gap-4 sm:px-4 sm:pt-4 lg:pb-4">
+                    <PosStatus />
                     {/* One row on every screen: search (with camera inside) + 3 icon buttons on phones. */}
                     <div className="flex gap-2 [&>a]:shrink-0 [&>button]:shrink-0 max-sm:[&>a]:w-11 max-sm:[&>a]:px-0 max-sm:[&>button]:w-11 max-sm:[&>button]:px-0">
                         <div className="relative min-w-0 flex-1">
@@ -445,25 +490,35 @@ export default function Pos({ products = [], categories = [], availableStock = {
                         </div>
                         {joint ? (
                             <Button className="h-11 justify-center sm:max-w-[16rem] sm:justify-start" asChild title="Joint event">
-                                <Link href={route('sales.events.show', joint.event.id)}>
+                                <Link href={posOnly ? route('sales.pos') : route('sales.events.show', joint.event.id)}>
                                     <CalendarDays />
                                     <span className="hidden truncate sm:inline">Joint · {joint.event.name}</span>
                                 </Link>
                             </Button>
                         ) : (
                             <>
-                                <SessionPicker events={events} value={activeEvent?.id || ''} onChange={setEventId} />
+                                <SessionPicker posOnly={posOnly} events={events} value={activeEvent?.id || ''} onChange={setEventId} />
                                 <Button variant="outline" className="h-11" onClick={() => { setCollectOrderId(null); setCollectOpen(true); }}>
                                     <PackageCheck />
                                     <span className="hidden sm:inline">Collect pre-order</span>
                                 </Button>
                             </>
                         )}
-                        <Button variant="outline" className="h-11" asChild>
-                            <Link href={route('sales.index')}>
+                        {posOnly ? (
+                            <Button variant="outline" className="h-11" onClick={() => setTodayOpen(true)} title="Today's sales">
                                 <History />
                                 <span className="hidden sm:inline">Sales</span>
-                            </Link>
+                            </Button>
+                        ) : (
+                            <Button variant="outline" className="h-11" asChild>
+                                <Link href={route('sales.index')}>
+                                    <History />
+                                    <span className="hidden sm:inline">Sales</span>
+                                </Link>
+                            </Button>
+                        )}
+                        <Button variant="outline" className="h-11 px-3" onClick={lock} aria-label="Lock the POS" title="Lock the POS">
+                            <LockKeyhole />
                         </Button>
                     </div>
 
@@ -549,7 +604,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
                 </Button>
             </div>
             <Dialog open={mobileCartOpen} onOpenChange={setMobileCartOpen}>
-                <DialogContent hideClose className="flex h-[100dvh] max-w-full flex-col gap-0 rounded-none p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:h-[90vh] sm:max-w-lg sm:rounded-lg sm:p-0">
+                <DialogContent hideClose className="flex h-[100dvh] max-w-full flex-col gap-0 rounded-none p-0 pb-[var(--ion-safe-area-bottom)] pt-[var(--ion-safe-area-top)] sm:h-[90vh] sm:max-w-lg sm:rounded-lg sm:p-0">
                     <DialogHeader className="sr-only">
                         <DialogTitle>Cart</DialogTitle>
                         <DialogDescription>Current sale</DialogDescription>
@@ -580,6 +635,8 @@ export default function Pos({ products = [], categories = [], availableStock = {
                 />
             )}
 
+            {posOnly && <TodaySalesDialog open={todayOpen} onOpenChange={setTodayOpen} />}
+
             <BarcodeScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} onDetected={onScanned} />
 
             <CollectPreorderDialog
@@ -601,7 +658,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
                     window.history.replaceState(window.history.state, '', route('sales.pos'));
                     setCompleted({ ...sale, fromPreorder: true });
                     toast.success(`Pre-order collected. Receipt ${sale.receipt_no} saved.`);
-                    router.reload({ only: ['availableStock'] });
+                    refreshStock();
                 }}
             />
 
@@ -612,7 +669,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
 }
 
 /** Choose whether sales go to normal trading or to an open event. */
-function SessionPicker({ events, value, onChange }) {
+function SessionPicker({ events, value, onChange, posOnly }) {
     const [open, setOpen] = useState(false);
     const current = events.find((e) => e.id === value);
     const options = [{ id: '', name: 'Normal sales', hint: 'Not part of an event' }, ...events.map((e) => ({
@@ -649,7 +706,12 @@ function SessionPicker({ events, value, onChange }) {
                         </span>
                     </button>
                 ))}
-                <div className="mt-1 border-t px-2 py-2">
+                {events.filter((e) => e.partners_exists).map((e) => (
+                    <Link key={e.id} href={route('sales.events.jointPos', e.id)} className="mt-1 block border-t px-2 py-2 text-sm font-medium hover:bg-accent">
+                        Open joint POS: {e.name}
+                    </Link>
+                ))}
+                <div className={cn('mt-1 border-t px-2 py-2', posOnly && 'hidden')}>
                     <Link href={route('sales.events.index')} className="text-xs text-muted-foreground underline-offset-4 hover:underline">
                         Manage events
                     </Link>
@@ -659,59 +721,21 @@ function SessionPicker({ events, value, onChange }) {
     );
 }
 
-function ProductTile({ product, stock, inCart, onAdd, storeCode = null }) {
-    const out = stock <= 0;
-    const initials = product.product_name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-
-    return (
-        <button
-            type="button"
-            onClick={onAdd}
-            disabled={out}
-            className={cn(
-                'group relative flex flex-col overflow-hidden rounded-xl border bg-card text-left shadow-sm transition-all',
-                'hover:border-foreground/40 hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:shadow-sm',
-            )}
-        >
-            <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-muted">
-                {product.product_img_address ? (
-                    <img src={product.product_img_address} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
-                ) : (
-                    <span className="text-xl font-semibold text-muted-foreground sm:text-2xl">{initials}</span>
-                )}
-            </div>
-            {inCart > 0 && (
-                <Badge className="absolute right-2 top-2 tabular-nums">{formatQty(inCart)}</Badge>
-            )}
-            {storeCode && (
-                <Badge variant="secondary" className="absolute left-2 top-2 max-w-[70%] truncate">{storeCode}</Badge>
-            )}
-            <div className="flex flex-1 flex-col gap-1 p-2.5 sm:p-3">
-                <p className="line-clamp-2 text-[13px] font-medium leading-snug sm:text-sm">{productLabel(product)}</p>
-                <div className="mt-auto flex flex-col gap-0.5 pt-1 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
-                    <p className="font-semibold tabular-nums">RM {formatMoney(product.product_price)}{isWeighed(product) && <span className="text-xs font-normal text-muted-foreground">/kg</span>}</p>
-                    <p className={cn('text-[11px] tabular-nums sm:text-xs', out ? 'font-medium text-destructive' : 'text-muted-foreground')}>
-                        {out ? 'Out of stock' : stock === Infinity ? 'No stock kept' : isWeighed(product) ? `${formatKg(stock)} kg left` : `${formatQty(stock)} left`}
-                    </p>
-                </div>
-            </div>
-        </button>
-    );
-}
-
 function CartPanel(props) {
     const {
         cart, stockOf, setQuantity, setPrice, removeLine, clear,
-        customer, setCustomer, activeEvent, showCustomer, setShowCustomer, docType, setDocType, payLater, setPayLater,
+        customer, setCustomer, activeEvent, seller, showCustomer, setShowCustomer, docType, setDocType, payLater, setPayLater,
         discountValue, setDiscountValue, discountMode, setDiscountMode,
-        subtotal, discount, total, itemCount,
+        subtotal, discount, total, itemCount, tax, sums, rounding, byStore, serviceCharge, setServiceCharge,
         paymentMethods, duitnowQr, bankAccount, method, setMethod, tendered, setTendered, reference, setReference, proof, setProof,
         change, isCash, paid, errors, processing, canCharge, charge, joint, storeById, onClose, reweigh,
     } = props;
 
     // Clearing a full cart by accident is costly: ask first.
-    const confirmClear = () => {
-        if (cart.length === 0 || window.confirm(`Remove all ${cart.length} product${cart.length === 1 ? '' : 's'} from the cart?`)) clear();
+    const confirmClear = async () => {
+        if (cart.length === 0) return;
+        const title = cart.length === 1 ? 'Remove the product from the cart?' : `Remove all ${cart.length} products from the cart?`;
+        if (await confirmDialog({ title, confirmLabel: 'Clear cart' })) clear();
     };
     const [itemsOpen, setItemsOpen] = useState(false); // mobile: items drawer
 
@@ -803,17 +827,11 @@ function CartPanel(props) {
             </ul>
     );
 
-    // Joint event: what each store sold in this cart.
-    const byStore = joint
-        ? joint.stores.map((st) => ({
-            ...st,
-            total: round2(cart.filter((l) => l.store_id === st.id).reduce((sum, l) => sum + round2(Number(l.quantity || 0) * Number(l.unit_price || 0)), 0)),
-        })).filter((st) => st.total > 0)
-        : [];
+    const taxes = taxRows({ taxLines: sums.taxLines, name: tax.name, inclusive: tax.inclusive });
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
                 {/* Mobile: back on the left, well away from the clear-cart button on the right. */}
                 {onClose && (
                     <Button variant="outline" size="sm" className="-ml-1 shrink-0" onClick={onClose}>
@@ -833,6 +851,7 @@ function CartPanel(props) {
                     <p className="text-xs text-muted-foreground">
                         {cart.length} product{cart.length === 1 ? '' : 's'} · {formatQty(itemCount)} item{itemCount === 1 ? '' : 's'}
                     </p>
+                    {seller && <p className="truncate text-xs text-muted-foreground" title="Scan another card to change">Sold by <span className="font-medium text-foreground">{seller.name}</span></p>}
                 </div>
                 <div className="flex gap-1">
                     <Button
@@ -850,9 +869,9 @@ function CartPanel(props) {
             </div>
 
             {(showCustomer || docType === 'invoice') && (
-                <div className="space-y-2 border-b bg-muted/40 px-4 py-3">
+                <div className="shrink-0 space-y-2 border-b bg-muted/40 px-4 py-3">
                     <div className={cn('grid grid-cols-2 rounded-md border bg-background p-0.5 text-xs', joint && 'hidden')}>
-                        {[['receipt', 'Receipt'], ['invoice', 'Issue invoice']].map(([key, label]) => (
+                        {[['receipt', 'Cash sale'], ['invoice', 'Issue invoice']].map(([key, label]) => (
                             <button
                                 key={key}
                                 type="button"
@@ -933,7 +952,7 @@ function CartPanel(props) {
                         </button>
                     )}
                     <Drawer open={itemsOpen && cart.length > 0} onOpenChange={setItemsOpen} shouldScaleBackground={false}>
-                        <DrawerContent className="max-h-[85dvh] pb-[env(safe-area-inset-bottom)]">
+                        <DrawerContent className="max-h-[85dvh] pb-[var(--ion-safe-area-bottom)]">
                             <DrawerHeader className="flex items-center justify-between py-3 text-left">
                                 <div>
                                     <DrawerTitle>Items in cart</DrawerTitle>
@@ -946,7 +965,7 @@ function CartPanel(props) {
                     </Drawer>
                 </div>
             ) : (
-                <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="min-h-16 flex-1 overflow-y-auto">
                     {cart.length === 0 ? (
                         <div className="flex h-full min-h-48 flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
                             <ShoppingCart className="h-8 w-8" />
@@ -956,7 +975,8 @@ function CartPanel(props) {
                 </div>
             )}
 
-            <div className="space-y-4 border-t bg-muted/30 p-4">
+            <div className="flex min-h-0 shrink flex-col border-t bg-muted/30">
+            <div className="min-h-0 space-y-4 overflow-y-auto p-4 pb-3">
                 <div className="space-y-1.5 text-sm">
                     <div className="flex justify-between">
                         <span className="text-muted-foreground">Subtotal</span>
@@ -965,7 +985,7 @@ function CartPanel(props) {
                     {byStore.map((st) => (
                         <div key={st.id} className="flex justify-between text-xs text-muted-foreground">
                             <span>{st.name}{st.is_host ? ' (host)' : ''}</span>
-                            <span className="tabular-nums">{formatMoney(st.total)}</span>
+                            <span className="tabular-nums">{formatMoney(st.quote.subtotal)}</span>
                         </div>
                     ))}
                     <div className={cn('flex items-center justify-between gap-2', joint && 'hidden')}>
@@ -998,10 +1018,28 @@ function CartPanel(props) {
                     {discount > 0 && (
                         <div className="flex justify-end text-xs text-muted-foreground tabular-nums">−{formatMoney(discount)}</div>
                     )}
+                    {tax.service_charge_enabled && (
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="flex items-center gap-2 text-muted-foreground">
+                                <input type="checkbox" className="rounded border-input" checked={serviceCharge} onChange={(e) => setServiceCharge(e.target.checked)} />
+                                Service charge {percent(tax.service_charge_rate)}
+                            </label>
+                            <span className="tabular-nums">{formatMoney(sums.serviceCharge)}</span>
+                        </div>
+                    )}
+                    {!tax.inclusive && taxes.map((r) => (
+                        <div key={r.key} className="flex justify-between"><span className="text-muted-foreground">{r.label}</span><span className="tabular-nums">{formatMoney(r.amount)}</span></div>
+                    ))}
+                    {rounding !== 0 && (
+                        <div className="flex justify-between"><span className="text-muted-foreground">Rounding (cash)</span><span className="tabular-nums">{formatMoney(rounding)}</span></div>
+                    )}
                     <div className="flex items-baseline justify-between pt-1">
                         <span className="font-semibold">Total</span>
                         <span className="text-2xl font-bold tabular-nums">RM {formatMoney(total)}</span>
                     </div>
+                    {tax.inclusive && taxes.map((r) => (
+                        <div key={r.key} className="flex justify-between text-xs text-muted-foreground"><span>{r.label}</span><span className="tabular-nums">{formatMoney(r.amount)}</span></div>
+                    ))}
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5">
@@ -1095,11 +1133,14 @@ function CartPanel(props) {
                     </Alert>
                 )}
 
+            </div>
+            <div className="shrink-0 px-4 pb-4">
                 <Button className="h-12 w-full text-base" onClick={charge} disabled={!canCharge}>
                     {processing ? 'Processing…'
                         : payLater ? `Issue invoice RM ${formatMoney(total)}` : `Charge RM ${formatMoney(total)}`}
                     <kbd className="ml-1 hidden rounded border border-primary-foreground/30 px-1 text-[10px] font-normal opacity-70 sm:inline">F9</kbd>
                 </Button>
+            </div>
             </div>
         </div>
     );
@@ -1107,11 +1148,20 @@ function CartPanel(props) {
 
 function CompletedDialog({ sale, onNewSale }) {
     const newSaleRef = useRef(null);
+    const [printing, setPrinting] = useState(false);
     if (!sale) return null;
 
     const isInvoice = sale.document_type === 'invoice';
-    // A joint checkout prints one combined receipt.
-    const open = (name) => window.open(route(sale.joint ? 'sales.joint.receipt' : name, sale.id), '_blank', 'noopener');
+    const printReceipt = async () => {
+        setPrinting(true);
+        try {
+            await printSaleReceipt(sale);
+        } catch (error) {
+            toast.error('Not printed', { description: `The sale is saved. ${error.response ? 'The document could not be loaded.' : errorMessage(error)}` });
+        } finally {
+            setPrinting(false);
+        }
+    };
     const unpaid = sale.balance_due > 0;
 
     return (
@@ -1121,7 +1171,8 @@ function CompletedDialog({ sale, onNewSale }) {
                     {unpaid ? <FileText className="h-12 w-12" /> : <CheckCircle2 className="h-12 w-12" />}
                     <DialogTitle className="text-xl">{unpaid ? 'Invoice issued' : 'Payment complete'}</DialogTitle>
                     <DialogDescription>
-                        {`${isInvoice ? 'Invoice' : 'Receipt'} ${sale.receipt_no}`}
+                        {`${isInvoice ? 'Invoice' : 'Cash sale'} ${sale.receipt_no}`}
+                        {sale.offline && <span className="mt-1 block">Saved on this device. It gets its final number when the connection is back.</span>}
                     </DialogDescription>
                 </DialogHeader>
                 <dl className="space-y-2 rounded-lg border p-4 text-sm">
@@ -1158,18 +1209,23 @@ function CompletedDialog({ sale, onNewSale }) {
                     )}
                 </dl>
                 <div className={cn('grid gap-2', isInvoice ? 'grid-cols-3' : 'grid-cols-2')}>
-                    <Button variant="outline" onClick={() => open('sales.receipt')}>
+                    <Button variant="outline" onClick={printReceipt} disabled={printing}>
                         <Printer />
-                        Receipt
+                        {isInvoice ? 'Receipt' : 'Cash sale'}
                     </Button>
                     {isInvoice && (
-                        <Button variant="outline" onClick={() => open('sales.invoice')}>
+                        <Button variant="outline" onClick={() => window.open(route('sales.invoice', sale.id), '_blank', 'noopener')}>
                             <FileText />
                             Invoice
                         </Button>
                     )}
                     <Button ref={newSaleRef} onClick={onNewSale}>New sale</Button>
                 </div>
+                {!sale.joint && !sale.offline && sale.payment_status !== 'unpaid' && (
+                    <a href={route('sales.receipt.a4', sale.id)} target="_blank" rel="noopener" className="text-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                        {isInvoice ? 'A4 receipt' : 'A4 cash sale'}
+                    </a>
+                )}
             </DialogContent>
         </Dialog>
     );

@@ -56,7 +56,7 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
             />
 
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <Stat label="Net sales" value={`RM ${formatMoney(summary.net)}`} hint={summary.discount > 0 ? `After RM ${formatMoney(summary.discount)} discount` : undefined} strong />
+                <Stat label="Net sales" value={`RM ${formatMoney(summary.net)}`} hint={[summary.discount > 0 && `After RM ${formatMoney(summary.discount)} discount`, summary.tax > 0 && `incl. RM ${formatMoney(summary.tax)} tax`].filter(Boolean).join(' · ') || undefined} strong />
                 <Stat label="Transactions" value={summary.count} hint={`Avg RM ${formatMoney(summary.average)} per sale`} />
                 <Stat label="Items sold" value={formatQty(summary.items_sold)} hint={`${products.length} product${products.length === 1 ? '' : 's'}`} />
                 <Stat label="Gross profit" value={`RM ${formatMoney(summary.profit)}`} hint={`${summary.margin}% margin · cost RM ${formatMoney(summary.cost)}`} />

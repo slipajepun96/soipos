@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import axios from 'axios';
 import { format } from 'date-fns';
-import { Ban, FileText, Printer, Trash2 } from 'lucide-react';
+import { Ban, FileText, Pencil, Printer, ReceiptText, Trash2 } from 'lucide-react';
+import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { Button } from '@/Components/ui/button';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
@@ -25,9 +26,18 @@ import {
 } from '@/Components/ui/table';
 import DatePicker from '@/Components/inventory/DatePicker';
 import { formatDate, formatMoney, formatQty, today } from '@/lib/format';
+import { percent, taxRows } from '@/lib/tax';
 import { cn } from '@/lib/utils';
 import { DocTypeBadge, PaymentStatusBadge } from './SaleBadges';
 import { PaymentProofCell } from './PaymentProof';
+import VersionHistory from './VersionHistory';
+
+const SmallRow = ({ label, amount }) => (
+    <TableRow>
+        <TableCell colSpan={3} className="pl-4 text-right font-normal text-muted-foreground">{label}</TableCell>
+        <TableCell className="pr-4 text-right font-normal tabular-nums">{formatMoney(amount)}</TableCell>
+    </TableRow>
+);
 
 const time = (iso) => (iso ? format(new Date(iso), 'HH:mm') : '');
 
@@ -48,11 +58,12 @@ export default function SaleDetailDialog({ sale, paymentMethods = [], onClose, o
     if (!sale) return null;
     const s = detail || sale;
     const voided = s.status === 'voided';
+    const taxes = taxRows({ taxLines: s.tax_lines, name: s.tax_name, inclusive: s.tax_inclusive });
     const isInvoice = s.document_type === 'invoice';
     const canPay = !voided && s.balance_due > 0;
 
-    const removePayment = (payment) => {
-        if (!window.confirm(`Remove the RM ${formatMoney(payment.amount)} payment?`)) return;
+    const removePayment = async (payment) => {
+        if (!(await confirmDialog({ title: `Remove the RM ${formatMoney(payment.amount)} payment?`, confirmLabel: 'Remove' }))) return;
         router.delete(route('sales.payments.destroy', [s.id, payment.id]), {
             preserveScroll: true,
             onSuccess: load,
@@ -71,6 +82,7 @@ export default function SaleDetailDialog({ sale, paymentMethods = [], onClose, o
                     <DialogDescription>
                         {formatDate(s.sale_date)} {time(s.created_at)} · {s.cashier_name || '—'}
                         {isInvoice && s.due_date && ` · Due ${formatDate(s.due_date)}`}
+                        {s.version > 1 && ` · Revision ${s.version}`}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -121,7 +133,7 @@ export default function SaleDetailDialog({ sale, paymentMethods = [], onClose, o
                                         {item.option_label && item.product_id && <div className="text-xs text-muted-foreground">{[item.product_name, item.product_size].filter(Boolean).join(' ')}</div>}
                                         {item.product_sku_code && <div className="text-xs text-muted-foreground">SKU {item.product_sku_code}</div>}
                                     </TableCell>
-                                    <TableCell className="text-right tabular-nums">{formatQty(item.quantity)}</TableCell>
+                                    <TableCell className="text-right tabular-nums">{formatQty(item.quantity)}{item.sold_by === 'weight' && ' kg'}</TableCell>
                                     <TableCell className="text-right tabular-nums">{formatMoney(item.unit_price)}</TableCell>
                                     <TableCell className="pr-4 text-right tabular-nums">{formatMoney(item.line_total)}</TableCell>
                                 </TableRow>
@@ -138,10 +150,14 @@ export default function SaleDetailDialog({ sale, paymentMethods = [], onClose, o
                                     <TableCell className="pr-4 text-right tabular-nums">−{formatMoney(s.discount)}</TableCell>
                                 </TableRow>
                             )}
+                            {s.service_charge > 0 && <SmallRow label={`Service charge ${percent(s.service_charge_rate)}`} amount={s.service_charge} />}
+                            {!s.tax_inclusive && taxes.map((r) => <SmallRow key={r.key} label={r.label} amount={r.amount} />)}
+                            {Number(s.rounding || 0) !== 0 && <SmallRow label="Rounding (cash)" amount={s.rounding} />}
                             <TableRow>
                                 <TableCell colSpan={3} className="pl-4 text-right">Total</TableCell>
                                 <TableCell className="pr-4 text-right font-bold tabular-nums">RM {formatMoney(s.total)}</TableCell>
                             </TableRow>
+                            {s.tax_inclusive && taxes.map((r) => <SmallRow key={r.key} label={r.label} amount={r.amount} />)}
                         </TableFooter>
                     </Table>
                 </div>
@@ -193,7 +209,14 @@ export default function SaleDetailDialog({ sale, paymentMethods = [], onClose, o
                     {canPay && <RecordPaymentForm sale={s} paymentMethods={paymentMethods} onRecorded={load} />}
                 </div>
 
-                <DialogFooter className="gap-2 sm:gap-0">
+                {detail?.versions.length > 0 && (
+                    <div className="space-y-2">
+                        <h3 className="text-sm font-semibold">Versions</h3>
+                        <VersionHistory document={detail} issuedBy={detail.cashier_name} currentPdf={route('sales.invoice', s.id)} />
+                    </div>
+                )}
+
+                <DialogFooter className="flex-wrap gap-2 sm:space-x-0">
                     {!voided && onVoid && (
                         <Button variant="outline" className="sm:mr-auto" onClick={() => onVoid(s)}>
                             <Ban />
@@ -201,12 +224,28 @@ export default function SaleDetailDialog({ sale, paymentMethods = [], onClose, o
                         </Button>
                     )}
                     {actions?.(s)}
+                    {isInvoice && !voided && !s.joint_checkout_id && (
+                        <Button variant="outline" asChild>
+                            <Link href={route('sales.invoices.edit', s.id)}>
+                                <Pencil />
+                                Amend
+                            </Link>
+                        </Button>
+                    )}
                     <Button variant="outline" asChild>
                         <a href={route('sales.receipt', s.id)} target="_blank" rel="noopener">
                             <Printer />
-                            Receipt
+                            {isInvoice ? 'Receipt' : 'Cash sale'}
                         </a>
                     </Button>
+                    {s.payment_status !== 'unpaid' && (
+                        <Button variant="outline" asChild>
+                            <a href={route('sales.receipt.a4', s.id)} target="_blank" rel="noopener">
+                                <ReceiptText />
+                                {isInvoice ? 'A4 receipt' : 'A4 cash sale'}
+                            </a>
+                        </Button>
+                    )}
                     {isInvoice && (
                         <Button asChild>
                             <a href={route('sales.invoice', s.id)} target="_blank" rel="noopener">

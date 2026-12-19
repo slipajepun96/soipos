@@ -157,14 +157,8 @@ export default function ProductIndex({ products , product_categories , suppliers
     ];
 
     return (
-        <AuthenticatedLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-white">
-                    Product
-                </h2>
-            }
-        >
-            <Head title="Products" />
+        <AuthenticatedLayout title="Product">
+            <Head title="Product" />
 
             <div className="py-2">
                 <div className="mx-auto max-w-7xl sm:px-2 lg:px-2">

@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\StoreRule;
+use App\Support\CompanyRule;
+use App\Models\Setting;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Stock;
@@ -110,12 +111,12 @@ class InventoryController extends Controller
         $isGrn = $type === 'GRN';
 
         $validated = $request->validate([
-            'supplier_id' => [$isGrn ? 'required' : 'nullable', 'string', StoreRule::exists('suppliers')],
+            'supplier_id' => [$isGrn ? 'required' : 'nullable', 'string', CompanyRule::exists('suppliers')],
             'document_date' => ['required', 'date'],
             'transportation_mode' => ['nullable', 'string', 'max:255'],
             'remarks' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'string', StoreRule::exists('products')],
+            'items.*.product_id' => ['required', 'string', CompanyRule::exists('products')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.001'],
             'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
             'items.*.expiry_date' => ['nullable', 'date'],
@@ -385,6 +386,7 @@ class InventoryController extends Controller
             'from' => $from,
             'to' => $to,
             'card' => $card,
+            'shop' => Setting::store(),
         ])->setPaper('a4')->download($fileName);
     }
 
@@ -479,6 +481,7 @@ class InventoryController extends Controller
         return Pdf::loadView('pdf.grn', [
             'stock_doc' => $stockDoc,
             'stocks' => $stocks,
+            'shop' => Setting::store(),
         ])->setPaper('a4')->download($stockDoc->stock_doc_num . '.pdf');
     }
 
@@ -496,7 +499,7 @@ class InventoryController extends Controller
 
     private function activeProductRule()
     {
-        return StoreRule::exists('products')->where(fn ($query) => $query->where('is_active', '1')->where('track_stock', true));
+        return CompanyRule::exists('products')->where(fn ($query) => $query->where('is_active', '1')->where('track_stock', true));
     }
 
     private function balanceRows(): Collection

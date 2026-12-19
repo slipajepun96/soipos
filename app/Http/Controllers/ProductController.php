@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\StoreRule;use App\Models\Product;
+use App\Support\CompanyRule;
+use App\Support\Tax;
+use App\Models\Product;
 use App\Models\ProductBundleItem;
 use App\Models\ProductCategory;
 use Illuminate\Validation\ValidationException;
@@ -32,6 +34,7 @@ class ProductController extends Controller
             'products' => $products,
             'product_categories' => $product_categories,
             'suppliers' => $suppliers,
+            'tax' => Tax::current(),
         ]);
     }
 
@@ -41,7 +44,7 @@ class ProductController extends Controller
         try {
 
             $validatedData = $request->validate([
-                'product_category_id' => ['nullable', 'string', StoreRule::exists('product_categories')],
+                'product_category_id' => ['nullable', 'string', CompanyRule::exists('product_categories')],
                 'product_name' => 'required|string|max:255',
                 'product_unit' => [$request->input('sold_by') === 'weight' ? 'nullable' : 'required', 'string', 'max:50'],
                 'product_sku_code' => 'nullable|string|max:100',
@@ -50,6 +53,7 @@ class ProductController extends Controller
                 'product_image' => self::IMAGE_RULES,
                 'remove_image' => 'nullable|boolean',
                 'product_price' => 'required|numeric',
+                'tax_rate' => 'nullable|numeric|min:0|max:100',
                 'product_num_of_measure' => [$request->input('sold_by') === 'weight' ? 'nullable' : 'required', 'numeric'],
                 'track_stock' => 'boolean',
                 'is_bundle' => 'boolean',
@@ -79,7 +83,7 @@ class ProductController extends Controller
             $product = Product::findOrFail($request->id);
 
             $validatedData = $request->validate([
-                'product_category_id' => ['nullable', 'string', StoreRule::exists('product_categories')],
+                'product_category_id' => ['nullable', 'string', CompanyRule::exists('product_categories')],
                 'product_name' => 'required|string|max:255',
                 'product_unit' => [$request->input('sold_by') === 'weight' ? 'nullable' : 'required', 'string', 'max:50'],
                 'product_sku_code' => 'nullable|string|max:100',
@@ -88,6 +92,7 @@ class ProductController extends Controller
                 'product_image' => self::IMAGE_RULES,
                 'remove_image' => 'nullable|boolean',
                 'product_price' => 'required|numeric',
+                'tax_rate' => 'nullable|numeric|min:0|max:100',
                 'product_num_of_measure' => [$request->input('sold_by') === 'weight' ? 'nullable' : 'required', 'numeric'],
                 'product_supplier_id' => 'nullable|string|max:255',
                 'track_stock' => 'boolean',
@@ -184,7 +189,7 @@ class ProductController extends Controller
 
         $request->validate([
             'bundle_items' => ['required', 'array', 'min:1'],
-            'bundle_items.*.product_id' => ['required', 'string', 'distinct', StoreRule::exists('products')
+            'bundle_items.*.product_id' => ['required', 'string', 'distinct', CompanyRule::exists('products')
                 ->where(fn ($q) => $q->where('is_bundle', false))],
             'bundle_items.*.quantity' => ['required', 'numeric', 'min:0.001'],
         ], [

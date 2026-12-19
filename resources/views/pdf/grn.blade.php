@@ -43,7 +43,10 @@
         body { color: #0a0a0a; font-family: "Inter", sans-serif; font-size: 11px; }
         h1 { color: #0a0a0a; font-size: 22px; margin: 0; }
         .subtitle { color: #737373; margin-top: 4px; }
-        .letterhead { display: block; height: auto; margin-bottom: 16px; width: 100%; }
+        .brand { border-collapse: collapse; margin-bottom: 14px; width: 100%; }
+        .brand td { padding: 0; vertical-align: middle; }
+        .brand-text { color: #525252; font-size: 8px; text-align: right; }
+        .brand-name { color: #0a0a0a; font-size: 12px; font-weight: bold; }
         .header { border-top: 2px solid #0a0a0a; display: table; margin-bottom: 10px; padding-bottom: 2px; width: 100%; }
         .header h1 { display: table-cell; }
         .header h1:last-child { text-align: right; }
@@ -66,7 +69,17 @@
     </style>
 </head>
 <body>
-    <img class="letterhead" src="{{ public_path('img/web-letterhead-long.png') }}" alt="Letterhead">
+    <table class="brand">
+        <tr>
+            <td>@include('pdf.partials.logo', ['shop' => $shop, 'width' => 170, 'height' => 55, 'gap' => 0])</td>
+            <td class="brand-text">
+                <div class="brand-name">{{ $shop['store_name'] }}</div>
+                @if ($shop['company_name'])<div>{{ $shop['company_name'] }}@if ($shop['company_reg_no']) ({{ $shop['company_reg_no'] }})@endif</div>@endif
+                @if ($shop['address'])<div>{!! nl2br(e($shop['address'])) !!}</div>@endif
+                @if ($shop['phone'] || $shop['email'])<div>{{ collect([$shop['phone'], $shop['email']])->filter()->join(' · ') }}</div>@endif
+            </td>
+        </tr>
+    </table>
     <div class="header">
         <h1>{{ $docTitle }}</h1>
         <h1>{{ $stock_doc->stock_doc_num }}</h1>

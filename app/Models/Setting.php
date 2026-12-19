@@ -27,12 +27,12 @@ class Setting extends Model
         return "settings.store.{$storeId}";
     }
 
-    /** Store details for the current store (or the given one). */
+    /** Store details for the current store (or the given one), with `logo`: the company's logo path. */
     public static function store(?string $storeId = null): array
     {
         $storeId ??= CurrentStore::id();
         if (! $storeId) {
-            return array_fill_keys(self::STORE_KEYS, null);
+            return array_fill_keys([...self::STORE_KEYS, 'logo'], null);
         }
 
         $saved = Cache::rememberForever(self::cacheKey($storeId),
@@ -41,6 +41,8 @@ class Setting extends Model
 
         return collect(self::STORE_KEYS)
             ->mapWithKeys(fn ($key) => [$key => array_key_exists($key, $saved) ? $saved[$key] : ($defaults[$key] ?? null)])
+            ->put('logo', DB::table('stores')->join('companies', 'companies.id', '=', 'stores.company_id')
+                ->where('stores.id', $storeId)->value('companies.logo'))
             ->all();
     }
 

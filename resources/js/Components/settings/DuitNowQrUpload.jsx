@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { toast } from 'sonner';
 import { Loader2, QrCode, Trash2, Upload } from 'lucide-react';
+import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { Button } from '@/Components/ui/button';
 
 const MAX_SIDE = 1200; // keeps the QR sharp while keeping the file small
@@ -56,8 +57,8 @@ export default function DuitNowQrUpload({ current }) {
         }
     };
 
-    const remove = () => {
-        if (!window.confirm('Remove the DuitNow QR? E-wallet payments at the POS will no longer show a QR.')) return;
+    const remove = async () => {
+        if (!(await confirmDialog({ title: 'Remove the DuitNow QR?', description: 'E-wallet payments at the POS will no longer show a QR.', confirmLabel: 'Remove' }))) return;
         router.delete(route('settings.duitnow.destroy'), { preserveScroll: true });
     };
 

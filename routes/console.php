@@ -25,3 +25,11 @@ Artisan::command('soipos:master-admin {email?}', function (?string $email = null
 
     return 0;
 })->purpose('Approve a Google account as master admin');
+
+// Subscriptions: issue next month's bills a few days before the trial / paid month ends.
+Artisan::command('billing:run', function (\App\Services\BillingService $billing) {
+    $count = $billing->issueDueRenewals();
+    $this->info("{$count} renewal bill(s) issued.");
+})->purpose('Issue subscription renewal bills that are due');
+
+\Illuminate\Support\Facades\Schedule::command('billing:run')->dailyAt('01:00');

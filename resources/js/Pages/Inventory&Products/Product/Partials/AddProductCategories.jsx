@@ -1,5 +1,6 @@
 // import { Inertia } from '@inertiajs/inertia'; 
 import { useState, useEffect } from 'react';
+import TaxRateField from '@/Components/inventory/TaxRateField';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -30,6 +31,7 @@ export default function AddProductCategories({ product_categories }) {
         product_categories_name: '',
         product_categories_sub_level: '',
         product_categories_parent_uuid: '',
+        tax_rate: '',
     });
 
     console.log('product_categories:', product_categories);
@@ -95,6 +97,7 @@ export default function AddProductCategories({ product_categories }) {
                     'product_categories_name',
                     'product_categories_sub_level',
                     'product_categories_parent_uuid',
+                    'tax_rate',
                 );
                 // Close the dialog
                 console.log('Product Category saved successfully');
@@ -113,6 +116,7 @@ export default function AddProductCategories({ product_categories }) {
                     'product_categories_name',
                     'product_categories_sub_level',
                     'product_categories_parent_uuid',
+                    'tax_rate',
             );
         }
     };
@@ -231,6 +235,7 @@ export default function AddProductCategories({ product_categories }) {
                                     className="mt-2"
                                 />
                             </div>
+                            <TaxRateField value={data.tax_rate} onChange={(v) => setData('tax_rate', v)} error={errors.tax_rate} inherit="Standard rate (%s)" />
                         </div>
                         <PrimaryButton disabled={processing}>
                             Save Product Category

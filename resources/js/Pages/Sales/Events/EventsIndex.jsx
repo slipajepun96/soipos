@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
 import { BarChart3, CalendarDays, Lock, LockOpen, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
+import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent } from '@/Components/ui/card';
@@ -77,8 +78,8 @@ function EventGrid({ title, events, onEdit }) {
 function EventCard({ event, onEdit }) {
     const closed = event.status === 'closed';
     const toggle = () => router.post(route('sales.events.toggle', event.id), {}, { preserveScroll: true });
-    const remove = () => {
-        if (window.confirm(`Delete "${event.name}"?`)) router.delete(route('sales.events.destroy', event.id), { preserveScroll: true });
+    const remove = async () => {
+        if (await confirmDialog({ title: `Delete "${event.name}"?`, confirmLabel: 'Delete' })) router.delete(route('sales.events.destroy', event.id), { preserveScroll: true });
     };
 
     return (

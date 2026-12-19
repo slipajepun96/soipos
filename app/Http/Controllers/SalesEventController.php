@@ -142,13 +142,14 @@ class SalesEventController extends Controller
         }
     }
 
-    /** Stores the user could pick as partners of an event (assigned to them, other than this store). */
+    /** Stores the user could pick as partners of an event (same company, usable by them, other than this store). */
     private function storeOptions(): array
     {
         $user = Auth::user();
-        $stores = $user->is_master_admin ? Store::query() : $user->stores();
+        $stores = $user->is_master_admin || $user->isOwner() ? Store::query() : $user->stores();
 
-        return $stores->where('stores.is_active', true)->where('stores.id', '!=', CurrentStore::id())
+        return $stores->where('stores.company_id', \App\Support\CurrentCompany::id())
+            ->where('stores.is_active', true)->where('stores.id', '!=', CurrentStore::id())
             ->orderBy('stores.name')->get(['stores.id', 'stores.name', 'stores.short_code'])
             ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'short_code' => $s->short_code])->values()->all();
     }
@@ -204,20 +205,24 @@ class SalesEventController extends Controller
 
         $payments = SalePayment::whereIn('sale_id', $saleIds)->get();
         $net = round($completed->sum('total'), 2);
+        $tax = round($completed->sum('tax_total'), 2); // collected for Customs, so not part of the profit
+        $income = $net - $tax;
         $cost = round($products->sum('cost'), 2);
 
         return [
             'event' => $event,
             'summary' => [
                 'net' => $net,
+                'tax' => $tax,
+                'service_charge' => round($completed->sum('service_charge'), 2),
                 'gross' => round($completed->sum('subtotal'), 2),
                 'discount' => round($completed->sum('discount'), 2),
                 'count' => $completed->count(),
                 'average' => $completed->count() ? round($net / $completed->count(), 2) : 0,
                 'items_sold' => round($products->sum('quantity'), 4),
                 'cost' => $cost,
-                'profit' => round($net - $cost, 2),
-                'margin' => $net > 0 ? round(($net - $cost) / $net * 100, 1) : 0,
+                'profit' => round($income - $cost, 2),
+                'margin' => $income > 0 ? round(($income - $cost) / $income * 100, 1) : 0,
                 'collected' => round($payments->sum('amount'), 2),
                 'outstanding' => round($completed->sum('balance_due'), 2),
                 'voided' => $sales->where('status', 'voided')->count(),

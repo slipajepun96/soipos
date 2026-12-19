@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CompanyRule;
+use App\Support\Tax;
 use App\Models\Product;
+use App\Models\Quotation;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Models\SalesEvent;
@@ -12,6 +15,7 @@ use App\Services\StockLedger;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -49,10 +53,19 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function create()
+    /** New invoice; ?quotation=<id> starts from that quotation. */
+    public function create(Request $request)
     {
-        return Inertia::render('Sales/CreateInvoice', [
-            'products' => Product::where('is_active', '1')->orderBy('product_name')->get(),
+        $quotation = $request->query('quotation') ? Quotation::with('items')->findOrFail($request->query('quotation')) : null;
+        if ($quotation && $quotation->status !== 'open') {
+            return redirect()->route('sales.quotations.index')->with(['type' => 'error', 'message' => "{$quotation->quote_no} is {$quotation->status}, so it cannot be invoiced."]);
+        }
+
+        return Inertia::render('Sales/InvoiceForm', [
+            'type' => 'invoice',
+            'quotation' => $quotation,
+            'products' => Tax::withRates(Product::where('is_active', '1')->orderBy('product_name')->get()),
+            'tax' => Tax::current(),
             'availableStock' => $this->ledger->saleableMap(),
             'paymentMethods' => Sale::PAYMENT_METHODS,
             'events' => SalesEvent::where('status', 'open')->orderBy('start_date')->get(['id', 'name']),
@@ -63,11 +76,23 @@ class InvoiceController extends Controller
     {
         $request->merge(['document_type' => 'invoice']);
         $validated = $request->validate(
-            array_merge(SaleService::rules(), ['due_date' => ['nullable', 'date', 'after_or_equal:sale_date']]),
+            array_merge(SaleService::rules(), [
+                'due_date' => ['nullable', 'date', 'after_or_equal:sale_date'],
+                'quotation_id' => ['nullable', 'string'],
+            ]),
             [],
             SaleService::attributes(),
         );
-        $sale = $this->sales->create($validated);
+        $sale = DB::transaction(function () use ($validated) {
+            $quotation = isset($validated['quotation_id']) ? Quotation::lockForUpdate()->findOrFail($validated['quotation_id']) : null;
+            if ($quotation && $quotation->status !== 'open') {
+                throw ValidationException::withMessages(['quotation_id' => "{$quotation->quote_no} is already {$quotation->status}."]);
+            }
+            $sale = $this->sales->create($validated);
+            $quotation?->update(['status' => 'invoiced', 'sale_id' => $sale->id]);
+
+            return $sale;
+        });
 
         return redirect()->route('sales.invoices.index')->with([
             'type' => 'success',
@@ -77,14 +102,67 @@ class InvoiceController extends Controller
         ]);
     }
 
+    /** Form to correct an issued invoice. */
+    public function edit(Sale $sale)
+    {
+        if ($blocked = SaleService::amendBlocker($sale->load('items'))) {
+            return redirect()->route('sales.invoices.index')->with(['type' => 'error', 'message' => $blocked]);
+        }
+        $tax = Tax::settingsOf($sale);
+        // Including products on it that are no longer sold.
+        $products = Product::where(fn ($q) => $q->where('is_active', '1')->orWhereIn('id', $sale->items->pluck('product_id')))
+            ->orderBy('product_name')->get();
+
+        return Inertia::render('Sales/InvoiceForm', [
+            'type' => 'invoice',
+            'invoice' => $sale,
+            'products' => Tax::withRates($products, Tax::ratesOf($sale, $products, $tax)),
+            'tax' => $tax,
+        ]);
+    }
+
+    public function update(Request $request, Sale $sale): RedirectResponse
+    {
+        $rules = Arr::only(SaleService::rules(), [
+            'customer_company', 'customer_phone', 'customer_email', 'customer_address', 'notes',
+            'items', 'items.*.quantity', 'items.*.unit_price', 'discount', 'service_charge', 'expected_total',
+        ]);
+        $validated = $request->validate($rules + [
+            'customer_name' => ['required', 'string', 'max:255'],
+            'due_date' => ['required', 'date', 'after_or_equal:'.$sale->sale_date->toDateString()],
+            'items.*.product_id' => ['required', 'string', CompanyRule::exists('products')->where(fn ($q) => $q
+                ->where(fn ($q) => $q->where('is_active', '1')->orWhereIn('id', $sale->items->pluck('product_id')->filter()->all())))],
+            'version' => ['required', 'integer'],
+            'reason' => ['required', 'string', 'max:255'],
+        ], ['reason.required' => 'Say why the invoice is changed.'], SaleService::attributes());
+
+        $sale = $this->sales->amendInvoice($sale, $validated);
+
+        return redirect()->route('sales.invoices.index')->with([
+            'type' => 'success',
+            'message' => "Invoice {$sale->receipt_no} amended (revision {$sale->version}).",
+        ]);
+    }
+
     /** A4 customer invoice. */
     public function pdf(Sale $sale)
     {
-        $sale->load('items', 'payments');
+        $sale->load('items', 'payments', 'quotation');
 
         return Pdf::loadView('pdf.invoice', ['sale' => $sale, 'shop' => Setting::store()])
             ->setPaper('a4')
             ->stream("Invoice {$sale->receipt_no}.pdf");
+    }
+
+    /** A4 receipt of an invoice, or cash sale from the POS, in the layout of the invoice. */
+    public function receiptPdf(Sale $sale)
+    {
+        abort_if($sale->payment_status === 'unpaid', 404, 'Nothing has been paid yet.');
+        $sale->load('items', 'payments', 'quotation');
+
+        return Pdf::loadView('pdf.invoice', ['sale' => $sale, 'shop' => Setting::store(), 'isReceipt' => true])
+            ->setPaper('a4')
+            ->stream(($sale->document_type === 'invoice' ? 'Receipt' : 'Cash Sale')." {$sale->receipt_no}.pdf");
     }
 
     public function addPayment(Request $request, Sale $sale): RedirectResponse

@@ -38,6 +38,26 @@ class HandleInertiaRequests extends Middleware
             'store' => fn () => ($id = \App\Support\CurrentStore::id())
                 ? \App\Models\Store::whereKey($id)->first(['id', 'name', 'code'])
                 : null,
+            // The company of the current store (or the user's own), with its subscription for the banner.
+            'company' => function () use ($request) {
+                $user = $request->user();
+                $companyId = \App\Support\CurrentCompany::id() ?? $user?->company_id;
+                $company = $companyId ? \App\Models\Company::find($companyId) : null;
+                if (! $company) {
+                    return null;
+                }
+
+                return [
+                    'id' => $company->id,
+                    'name' => $company->name,
+                    'is_owner' => (bool) ($user?->isOwner() && $user->company_id === $company->id),
+                    'setup_done' => $company->setup_completed_at !== null,
+                    'subscription' => $company->subscriptionSummary(),
+                    'store_count' => $user?->company_id === $company->id ? $user->availableStores()->count() : 1,
+                ];
+            },
+            // On the POS: who scanned their code, and so whose name sales are recorded under.
+            'seller' => fn () => $request->routeIs('sales.pos', 'sales.events.jointPos') ? \App\Support\PosLock::recordedBy()?->only(['id', 'name']) : null,
             // Controllers flash either message+type, or success / error.
             'flash' => fn () => [
                 'message' => $request->session()->get('message')

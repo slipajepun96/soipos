@@ -9,12 +9,16 @@ use App\Models\SalePayment;
 use App\Models\SalesEvent;
 use App\Models\SalesEventPartner;
 use App\Models\SalesEventProduct;
-use App\Support\StoreRule;
+use App\Support\Barcode;
+use App\Support\Logo;
+use App\Support\CompanyRule;
 use App\Models\Setting;
 use App\Models\Store;
 use App\Services\SaleService;
 use App\Services\StockLedger;
+use App\Support\CurrentCompany;
 use App\Support\CurrentStore;
+use App\Support\Tax;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -74,6 +78,9 @@ class JointEventController extends Controller
             if (! Auth::user()->canUseStore($storeId)) {
                 throw ValidationException::withMessages(['partner_store_ids' => 'You can only add stores you are assigned to.']);
             }
+            if (Store::whereKey($storeId)->value('company_id') !== CurrentCompany::id()) {
+                throw ValidationException::withMessages(['partner_store_ids' => 'Partner stores must belong to the same company.']);
+            }
             // The partner's own copy of the event, so its sales and reports stay in its store.
             $copy = CurrentStore::using($storeId, fn () => SalesEvent::create([
                 'name' => $event->name,
@@ -111,7 +118,8 @@ class JointEventController extends Controller
                 $prices = SalesEventProduct::where('sales_event_id', $store['event_id'])->pluck('price', 'product_id');
                 $products = $products->concat(Product::where('is_active', '1')->whereIn('id', $prices->keys())->orderBy('product_name')
                     ->get(['id', 'product_name', 'product_sku_code', 'product_code', 'product_unit', 'product_num_of_measure',
-                        'product_price', 'product_img_address', 'product_category_id', 'track_stock', 'is_bundle', 'sold_by'])
+                        'product_price', 'product_img_address', 'product_category_id', 'track_stock', 'is_bundle', 'sold_by', 'tax_rate'])
+                    ->pipe(fn ($list) => Tax::withRates($list))
                     ->map(function ($p) use ($store, $names, $prices) {
                         // Categories are per store: group the joint POS by category name instead.
                         $category = $names[$p->product_category_id] ?? 'Other';
@@ -138,6 +146,7 @@ class JointEventController extends Controller
             'duitnowQr' => Setting::store()['duitnow_qr'],
             'bankAccount' => Setting::bankAccount(),
             'events' => [],
+            'tax' => array_merge(Tax::current(), ['service_charge_enabled' => false]), // none at joint events
             'joint' => [
                 'event' => $event->only(['id', 'name', 'location', 'start_date', 'end_date']),
                 'stores' => $stores->values(),
@@ -161,6 +170,7 @@ class JointEventController extends Controller
             'payment_reference' => ['nullable', 'string', 'max:255'],
             'customer_name' => ['nullable', 'string', 'max:255'],
             'customer_phone' => ['nullable', 'string', 'max:50'],
+            'expected_total' => ['nullable', 'numeric'],
         ], [], SaleService::attributes());
 
         $stores = $this->stores($event)->keyBy('id');
@@ -170,7 +180,7 @@ class JointEventController extends Controller
             ->whereIn('sales_event_id', $stores->pluck('event_id'))
             ->whereIn('product_id', collect($validated['items'])->pluck('product_id'))
             ->get()->keyBy('product_id');
-        $active = Product::withoutGlobalScope('store')->whereIn('id', $listed->keys())->where('is_active', '1')->pluck('id')->flip();
+        $active = Product::withoutGlobalScope('company')->whereIn('id', $listed->keys())->where('is_active', '1')->get()->keyBy('id');
 
         $groups = collect($validated['items'])->map(function ($item) use ($listed, $active, $stores) {
             $entry = $listed->get($item['product_id']);
@@ -181,9 +191,17 @@ class JointEventController extends Controller
             return array_merge($item, ['unit_price' => $entry->price, 'store_id' => $entry->store_id]);
         })->groupBy('store_id')->sortBy(fn ($items, $storeId) => $storeId === $hostId ? 0 : 1); // host first: it holds the change
 
-        $partTotal = fn ($items) => round($items->sum(fn ($i) => round($i['quantity'] * round((float) $i['unit_price'], 2), 2)), 2);
+        $tax = Tax::current(); // partner stores are always of the same company
+        $rates = Tax::rates($active, $tax);
+        $partTotal = fn ($items) => Tax::quote($items->map(fn ($i) => [
+            'amount' => round($i['quantity'] * round((float) $i['unit_price'], 2), 2),
+            'rate' => $rates[$i['product_id']],
+        ]), 0, false, $tax)['total'];
         $grand = round($groups->sum($partTotal), 2);
         $method = $validated['payment_method'];
+        $rounding = $method === 'Cash' ? Tax::cashRounding($grand) : 0.0; // to 5 sen, once for the whole checkout
+        $grand = round($grand + $rounding, 2);
+        SaleService::assertExpectedTotal($validated, $grand);
         $tendered = $method === 'Cash' && isset($validated['amount_tendered']) ? round((float) $validated['amount_tendered'], 2) : null;
         if ($tendered !== null && $tendered < $grand) {
             throw ValidationException::withMessages(['amount_tendered' => 'Cash received is less than the total.']);
@@ -191,12 +209,13 @@ class JointEventController extends Controller
 
         $jointId = (string) Str::uuid();
         $host = $stores[$hostId];
-        $parts = DB::transaction(function () use ($groups, $stores, $partTotal, $grand, $tendered, $method, $validated, $jointId, $hostId, $host, $event) {
+        $parts = DB::transaction(function () use ($groups, $stores, $partTotal, $rounding, $grand, $tendered, $method, $validated, $jointId, $hostId, $host, $event) {
             $parts = [];
             $first = true;
             foreach ($groups as $storeId => $items) {
-                $total = $partTotal($items);
-                $sale = CurrentStore::using($storeId, function () use ($storeId, $items, $total, $grand, $tendered, $method, $validated, $jointId, $hostId, $host, $event, $stores, $first) {
+                $partRounding = $first ? $rounding : 0.0;
+                $total = round($partTotal($items) + $partRounding, 2);
+                $sale = CurrentStore::using($storeId, function () use ($storeId, $items, $total, $partRounding, $grand, $tendered, $method, $validated, $jointId, $hostId, $host, $event, $stores, $first) {
                     $sale = $this->sales->create([
                         'document_type' => 'receipt',
                         'sales_event_id' => $stores[$storeId]['event_id'],
@@ -205,6 +224,7 @@ class JointEventController extends Controller
                         'notes' => "Joint sale at {$event->name}, paid to {$host['name']}",
                         'items' => $items->map(fn ($i) => collect($i)->except('store_id')->all())->values()->all(),
                         'discount' => 0,
+                        'rounding' => $partRounding,
                         'pay_later' => false,
                         'payment_method' => $method,
                         // Change is given once, on the first part.
@@ -251,8 +271,9 @@ class JointEventController extends Controller
         $stores = Store::whereIn('id', $sales->pluck('store_id'))->get()->keyBy('id');
         $first = $sales->first();
         $shop = Setting::store();
-        $height = 250 + $sales->count() * 50 + $sales->sum(fn ($s) => $s->items->count()) * 30
-            + substr_count((string) $shop['address'], "\n") * 12 + ($shop['email'] ? 12 : 0);
+        $height = 250 + Logo::receiptSpace($shop['logo']) + $sales->count() * (50 + Barcode::PRINT_HEIGHT) + $sales->sum(fn ($s) => $s->items->count()) * 30
+            + substr_count((string) $shop['address'], "\n") * 12 + ($shop['email'] ? 12 : 0)
+            + ($first->tax_reg_no ? 12 : 0) + 14 + $sales->sum(fn ($s) => count($s->taxRows()) * 14 + ($s->taxRows() ? 14 : 0));
 
         return Pdf::loadView('pdf.joint-receipt', [
             'sales' => $sales,
@@ -304,12 +325,23 @@ class JointEventController extends Controller
         $validated = $request->validate([
             'products' => ['present', 'array'],
             'products.*.product_id' => ['required', 'string', 'distinct',
-                StoreRule::exists('products')->where(fn ($q) => $q->where('is_active', '1'))],
+                CompanyRule::exists('products')->where(fn ($q) => $q->where('is_active', '1'))],
             'products.*.price' => ['required', 'numeric', 'min:0'],
         ], [
             'products.*.product_id.distinct' => 'Each product can only be listed once.',
             'products.*.price.required' => 'Enter the event price for each product.',
         ], ['products.*.price' => 'event price']);
+
+        // The stores share one catalog: a product can only be sold by one store at the event,
+        // so the joint POS knows whose sale it is.
+        $taken = SalesEventProduct::withoutGlobalScope('store')
+            ->whereIn('sales_event_id', array_diff(self::jointEventIds($event), [$event->id]))
+            ->whereIn('product_id', collect($validated['products'])->pluck('product_id'))
+            ->with(['product:id,product_name'])->get();
+        if ($taken->isNotEmpty()) {
+            throw ValidationException::withMessages(['products' => 'Another store at this event already sells: '
+                .$taken->map(fn ($row) => $row->product?->product_name)->filter()->unique()->join(', ').'. Each product can be sold by one store only.']);
+        }
 
         DB::transaction(function () use ($event, $validated) {
             SalesEventProduct::where('sales_event_id', $event->id)->delete();
@@ -323,6 +355,15 @@ class JointEventController extends Controller
         });
 
         return back()->with(['type' => 'success', 'message' => count($validated['products']).' product(s) on sale at the event.']);
+    }
+
+    /** Every store's copy of a joint event: the host's event and its partners' copies. */
+    private static function jointEventIds(SalesEvent $event): array
+    {
+        $hostEventId = SalesEventPartner::forPartnerEvent($event->id)?->sales_event_id ?? $event->id;
+        $partnerIds = SalesEventPartner::withoutGlobalScope('store')->where('sales_event_id', $hostEventId)->pluck('partner_event_id');
+
+        return $partnerIds->push($hostEventId)->unique()->values()->all();
     }
 
     /** What the event page needs to edit this store's event products. */

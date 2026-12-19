@@ -2,13 +2,10 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/Components/ui/button';
 import { Alert, AlertDescription } from '@/Components/ui/alert';
+import { Button } from '@/Components/ui/button';
 
-/**
- * Standard inventory page: title row with optional back link and actions,
- * flash message, then the page content.
- */
+/** Standard page: title row with optional back button, description and actions, then the content. */
 export default function InventoryPage({ title, description, backHref, actions, children }) {
     return (
         <AuthenticatedLayout>
@@ -19,16 +16,12 @@ export default function InventoryPage({ title, description, backHref, actions, c
                     <div className="flex items-start gap-3">
                         {backHref && (
                             <Button variant="outline" size="icon" asChild className="mt-0.5 shrink-0">
-                                <Link href={backHref} aria-label="Back">
-                                    <ArrowLeft />
-                                </Link>
+                                <Link href={backHref} aria-label="Back"><ArrowLeft /></Link>
                             </Button>
                         )}
                         <div>
                             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-                            {description && (
-                                <div className="mt-1 text-sm text-muted-foreground">{description}</div>
-                            )}
+                            {description && <div className="mt-1 text-sm text-muted-foreground">{description}</div>}
                         </div>
                     </div>
                     {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

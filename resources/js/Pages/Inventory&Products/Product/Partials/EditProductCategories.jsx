@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import TaxRateField from '@/Components/inventory/TaxRateField';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -25,6 +26,7 @@ export default function EditProductCategories({ product_category, product_catego
         product_categories_name: product_category.product_categories_name || '',
         product_categories_sub_level: product_category.product_categories_sub_level?.toString() || '',
         product_categories_parent_uuid: product_category.product_categories_parent_uuid || '',
+        tax_rate: product_category.tax_rate ?? '',
     });
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -78,6 +80,7 @@ export default function EditProductCategories({ product_category, product_catego
             product_categories_name: product_category.product_categories_name || '',
             product_categories_sub_level: product_category.product_categories_sub_level?.toString() || '',
             product_categories_parent_uuid: product_category.product_categories_parent_uuid || '',
+            tax_rate: product_category.tax_rate ?? '',
         });
     }, [product_category, setData]);
 
@@ -198,6 +201,7 @@ export default function EditProductCategories({ product_category, product_catego
                                 </Select>
                                 <InputError message={errors.product_categories_parent_uuid} className="mt-2" />
                             </div>
+                            <TaxRateField value={data.tax_rate} onChange={(v) => setData('tax_rate', v)} error={errors.tax_rate} inherit="Standard rate (%s)" />
                         </div>
                         <PrimaryButton disabled={processing}>Update Product Category</PrimaryButton>
                     </div>

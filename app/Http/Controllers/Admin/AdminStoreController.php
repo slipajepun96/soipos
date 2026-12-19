@@ -3,60 +3,28 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Setting;
 use App\Models\Store;
+use App\Services\BillingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Inertia\Inertia;
 
 class AdminStoreController extends Controller
 {
-    /** Admin home: every store with a few numbers. */
-    public function index()
-    {
-        $count = fn (string $table, ?callable $where = null) => DB::table($table)
-            ->when($where, $where)
-            ->selectRaw('store_id, COUNT(*) as n')->groupBy('store_id')->pluck('n', 'store_id');
-
-        $products = $count('products');
-        $sales = $count('sales', fn ($q) => $q->where('status', '!=', 'voided'));
-        $revenue = DB::table('sales')->where('status', '!=', 'voided')
-            ->selectRaw('store_id, SUM(total) as t')->groupBy('store_id')->pluck('t', 'store_id');
-
-        $stores = Store::withCount('users')->orderBy('name')->get()->map(fn (Store $s) => $s->toArray() + [
-            'products_count' => (int) ($products[$s->id] ?? 0),
-            'sales_count' => (int) ($sales[$s->id] ?? 0),
-            'revenue' => round((float) ($revenue[$s->id] ?? 0), 2),
-        ]);
-
-        return Inertia::render('Admin/Stores', ['stores' => $stores]);
-    }
-
-    public function store(Request $request): RedirectResponse
-    {
-        $data = $this->validated($request);
-        $store = Store::create([
-            'name' => $data['name'],
-            'code' => ($data['code'] ?? null) ?: Store::makeCode($data['name']),
-            'short_code' => $data['short_code'],
-            'is_active' => true,
-        ]);
-        Setting::setMany(['store_name' => $store->name], $store->id);
-
-        return back()->with(['type' => 'success', 'message' => "Store \"{$store->name}\" created. Assign users to it on the Users page."]);
-    }
-
     public function update(Request $request, Store $store): RedirectResponse
     {
         $data = $this->validated($request, $store);
+        $wasOpen = $store->is_active;
         $store->update([
             'name' => $data['name'],
             'code' => ($data['code'] ?? null) ?: Store::makeCode($data['name'], $store->id),
             'short_code' => $data['short_code'],
             'is_active' => $request->boolean('is_active', $store->is_active),
         ]);
+
+        if ($wasOpen !== $store->is_active && $store->company) {
+            app(BillingService::class)->refreshUpcomingRenewal($store->company); // no prorated charge when the admin reopens it
+        }
 
         return back()->with(['type' => 'success', 'message' => $store->is_active
             ? "Store \"{$store->name}\" saved."

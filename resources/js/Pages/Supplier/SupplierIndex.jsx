@@ -65,14 +65,8 @@ export default function SupplierIndex({ suppliers }) {
     ];
 
     return (
-        <AuthenticatedLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Supplier Management
-                </h2>
-            }
-        >
-            <Head title="Suppliers" />
+        <AuthenticatedLayout title="Supplier Management">
+            <Head title="Supplier Management" />
 
             <div className="py-2">
                 <div className="mx-auto max-w-7xl sm:px-2 lg:px-2">

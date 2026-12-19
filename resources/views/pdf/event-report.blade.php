@@ -52,6 +52,7 @@
                 </div>
             </td>
             <td class="right">
+                @include('pdf.partials.logo', ['shop' => $shop, 'width' => 140, 'height' => 45, 'align' => 'right', 'gap' => 4])
                 <div class="bold">{{ $shop['store_name'] }}</div>
                 <div class="muted">{{ $shop['company_name'] }}</div>
             </td>
@@ -61,7 +62,7 @@
 
     <table class="stats">
         <tr>
-            <td><div class="label">Net sales</div><div class="value">RM {{ $money($summary['net']) }}</div></td>
+            <td><div class="label">Net sales</div><div class="value">RM {{ $money($summary['net']) }}</div>@if ($summary['tax'] > 0)<div class="muted">incl. RM {{ $money($summary['tax']) }} tax</div>@endif</td>
             <td><div class="label">Transactions</div><div class="value">{{ $summary['count'] }}</div><div class="muted">Avg RM {{ $money($summary['average']) }}</div></td>
             <td><div class="label">Items sold</div><div class="value">{{ $qty($summary['items_sold']) }}</div></td>
             <td><div class="label">Gross profit</div><div class="value">RM {{ $money($summary['profit']) }}</div><div class="muted">{{ $summary['margin'] }}% margin</div></td>

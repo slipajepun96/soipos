@@ -6,7 +6,7 @@ use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockDoc;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Auth;
+use App\Support\PosLock;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -134,10 +134,11 @@ class StockLedger
     }
 
     /**
-     * Build "out" lines at average cost after checking there is enough stock.
+     * Build "out" lines at average cost after checking there is enough stock. `$allowShort`: the items
+     * have already left the shop (sold offline), so stock may go below zero until it is counted.
      * Must run inside a transaction.
      */
-    public function outboundLines(array $items, ?callable $extra = null): array
+    public function outboundLines(array $items, ?callable $extra = null, bool $allowShort = false): array
     {
         $byProduct = collect($items)->groupBy('product_id');
         $products = Product::whereIn('id', $byProduct->keys())->lockForUpdate()->get()->keyBy('id');
@@ -149,7 +150,7 @@ class StockLedger
             $available = $this->balanceOf($totals, $productId);
             $requested = (float) $productItems->sum(fn ($item) => (float) $item['quantity']);
 
-            if ($requested - $available > 0.00005) {
+            if (! $allowShort && $requested - $available > 0.00005) {
                 throw ValidationException::withMessages([
                     'items' => "{$product->product_name} has only ".($product->isWeighed()
                         ? rtrim(rtrim(number_format(max(0, $available), 3, '.', ''), '0'), '.').' kg'
@@ -180,9 +181,9 @@ class StockLedger
      * @param  array  $lines  product, entry_type, quantity, unit_cost, total_cost and optional
      *                        sales_unit_price, total_sales_price, expiry_date, supplier_id, remarks
      */
-    public function createDocument(string $type, string $date, array $party, array $lines, ?string $remarks = null, ?string $transport = null): string
+    public function createDocument(string $type, string $date, array $party, array $lines, ?string $remarks = null, ?string $transport = null, ?string $number = null): string
     {
-        $docNum = StockDoc::generateCustomId($type, $date);
+        $docNum = $number ?? StockDoc::generateCustomId($type, $date);
         $year = date('Y', strtotime($date));
         $month = date('m', strtotime($date));
 
@@ -208,7 +209,7 @@ class StockLedger
         $doc->stock_doc_total_sales_price = $hasSales
             ? round(collect($lines)->sum('total_sales_price'), 2)
             : null;
-        $doc->stock_doc_added_by = Auth::id();
+        $doc->stock_doc_added_by = PosLock::recordedBy()?->getKey();
         $doc->transportation_mode = $transport;
         $doc->remarks = $remarks;
         $doc->save();
@@ -235,7 +236,7 @@ class StockLedger
             $stock->stock_total_sales_price = $line['total_sales_price'] ?? null;
             $stock->stock_expiry_date = $line['expiry_date'] ?? null;
             $stock->stock_remarks = $line['remarks'] ?? $remarks;
-            $stock->stock_added_by = Auth::id();
+            $stock->stock_added_by = PosLock::recordedBy()?->getKey();
             $stock->save();
         }
 
@@ -256,7 +257,8 @@ class StockLedger
             $removedOut = $productLines->where('stock_entry_type', 'out')->sum(fn ($l) => (float) $l->stock_quantity);
             $after = $this->balanceOf($totals, $productId) - $removedIn + $removedOut;
 
-            if ($after < -0.00005) {
+            // Returning goods is always fine, even when offline sales already took stock below zero.
+            if ($after < -0.00005 && $removedIn > $removedOut) {
                 $name = $productLines->first()->stock_product_name;
                 throw ValidationException::withMessages([
                     'delete' => "Cannot delete {$doc->stock_doc_num}: {$name} would drop below zero because that stock has already been issued.",

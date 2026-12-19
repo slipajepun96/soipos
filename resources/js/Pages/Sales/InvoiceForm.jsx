@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import { addDays, format } from 'date-fns';
+import { Alert, AlertDescription } from '@/Components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Input } from '@/Components/ui/input';
 import { Textarea } from '@/Components/ui/textarea';
@@ -8,7 +9,8 @@ import DatePicker from '@/Components/inventory/DatePicker';
 import DocumentForm from '@/Components/inventory/DocumentForm';
 import FormField from '@/Components/inventory/FormField';
 import LineItemsEditor, { emptyLine } from '@/Components/inventory/LineItemsEditor';
-import { formatMoney, today } from '@/lib/format';
+import { formatDate, formatMoney, today } from '@/lib/format';
+import { cashRounding, cashTotal, percent, quote, taxRows } from '@/lib/tax';
 import { cn } from '@/lib/utils';
 
 const TERMS = [
@@ -28,33 +30,66 @@ const PAYMENT_OPTIONS = [
 const plusDays = (date, days) => format(addDays(new Date(`${date}T00:00:00`), days), 'yyyy-MM-dd');
 const selectClass = 'h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:border-input focus:ring-1 focus:ring-ring';
 
-export default function CreateInvoice({ products = [], availableStock = {}, paymentMethods = [], events = [] }) {
-    const [lines, setLines] = useState([emptyLine()]);
-    const [terms, setTerms] = useState(30);
+/**
+ * New invoice, or new / edited quotation (type). An invoice can start from a quotation;
+ * `invoice` is an issued one being amended.
+ * For a quotation, sale_date is its date and due_date the last day it is valid.
+ */
+export default function InvoiceForm({ type = 'invoice', quotation = null, invoice = null, products = [], availableStock = {}, paymentMethods = [], events = [], tax = {} }) {
+    const isQuote = type === 'quotation';
+    const amending = !!invoice;
+    const editing = amending || (isQuote && !!quotation);
+    const source = invoice ?? quotation;
+    // Products removed since the quotation was made cannot be sold any more.
+    const quoted = source?.items ?? [];
+    const gone = quoted.filter((i) => !products.some((p) => p.id === i.product_id));
+    const [lines, setLines] = useState(() => {
+        const kept = quoted.filter((i) => !gone.includes(i));
+        return kept.length ? kept.map((i) => ({ ...emptyLine(), product_id: i.product_id, quantity: i.quantity, sales_unit_price: i.unit_price })) : [emptyLine()];
+    });
+    const [terms, setTerms] = useState(editing ? null : 30);
     const [payment, setPayment] = useState('later');
     const form = useForm({
-        customer_name: '',
-        customer_company: '',
-        customer_phone: '',
-        customer_email: '',
-        customer_address: '',
-        sale_date: today(),
-        due_date: plusDays(today(), 30),
-        notes: '',
+        customer_name: source?.customer_name ?? '',
+        customer_company: source?.customer_company ?? '',
+        customer_phone: source?.customer_phone ?? '',
+        customer_email: source?.customer_email ?? '',
+        customer_address: source?.customer_address ?? '',
+        sale_date: amending ? invoice.sale_date : editing ? quotation.quote_date : today(),
+        due_date: amending ? invoice.due_date ?? invoice.sale_date : editing ? quotation.valid_until : plusDays(today(), 30),
+        notes: source?.notes ?? '',
+        quotation_id: isQuote ? null : quotation?.id ?? null,
         sales_event_id: '',
-        discount: '',
+        discount: source?.discount || '',
+        service_charge: source?.service_charge > 0,
+        version: source?.version,
+        reason: '',
         payment_method: paymentMethods[0] || 'Cash',
         payment_amount: '',
         payment_reference: '',
     });
     const { data, setData, errors } = form;
 
-    const subtotal = lines.reduce((sum, l) => sum + Number(l.quantity || 0) * Number(l.sales_unit_price || 0), 0);
-    const discount = Math.min(subtotal, Number(data.discount || 0));
-    const total = Math.round((subtotal - discount) * 100) / 100;
-    const paidNow = payment === 'full' ? total : payment === 'deposit' ? Number(data.payment_amount || 0) : 0;
+    const taxPercent = Object.fromEntries(products.map((p) => [p.id, p.tax_percent]));
+    const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    const sums = quote(
+        lines.filter((l) => l.product_id).map((l) => ({
+            amount: round2(Number(l.quantity || 0) * round2(l.sales_unit_price || 0)),
+            rate: taxPercent[l.product_id] ?? tax.rate,
+        })),
+        { discount: data.discount, serviceCharge: data.service_charge, settings: tax },
+    );
+    const { subtotal } = sums;
+    const cashInFull = !amending && payment === 'full' && data.payment_method === 'Cash';
+    // An amended invoice keeps the rounding of cash already taken, unless its total changes.
+    const keptRounding = amending && Math.abs(sums.total - (invoice.total - invoice.rounding)) < 0.005 ? invoice.rounding : 0;
+    const rounding = cashInFull ? cashRounding(sums.total) : keptRounding;
+    const total = cashInFull ? cashTotal(sums.total) : round2(sums.total + keptRounding);
+    const taxes = taxRows({ taxLines: sums.taxLines, name: tax.name, inclusive: tax.inclusive });
+    const paidNow = amending ? invoice.amount_paid : payment === 'full' ? total : payment === 'deposit' ? Number(data.payment_amount || 0) : 0;
+    const belowPaid = amending && paidNow - total > 0.004;
     const unstocked = new Set(products.filter((p) => (p.track_stock === false && !p.is_bundle) || availableStock[p.id] === null).map((p) => p.id));
-    const overdrawn = lines.some((l) => l.product_id && !unstocked.has(l.product_id)
+    const overdrawn = !isQuote && !amending && lines.some((l) => l.product_id && !unstocked.has(l.product_id)
         && Number(l.quantity || 0) > Number(availableStock[l.product_id] || 0));
 
     const setDate = (value) => {
@@ -70,6 +105,7 @@ export default function CreateInvoice({ products = [], availableStock = {}, paym
         form.transform((d) => ({
             ...d,
             discount: d.discount || 0,
+            expected_total: Number(d.discount || 0) > subtotal ? null : total, // too big a discount gets its own message
             sales_event_id: d.sales_event_id || null,
             pay_later: payment === 'later',
             payment_method: payment === 'later' ? null : d.payment_method,
@@ -78,7 +114,10 @@ export default function CreateInvoice({ products = [], availableStock = {}, paym
                 .filter((l) => l.product_id)
                 .map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: l.sales_unit_price || 0 })),
         }));
-        form.post(route('sales.invoices.store'), { preserveScroll: true });
+        const options = { preserveScroll: true };
+        if (amending) form.put(route('sales.invoices.update', invoice.id), options);
+        else if (editing) form.put(route('sales.quotations.update', quotation.id), options);
+        else form.post(route(isQuote ? 'sales.quotations.store' : 'sales.invoices.store'), options);
     };
 
     // LineItemsEditor reports item errors as items.N.sales_unit_price; the server uses unit_price.
@@ -86,15 +125,22 @@ export default function CreateInvoice({ products = [], availableStock = {}, paym
 
     return (
         <DocumentForm
-            title="New Invoice"
-            description="Bill a customer. Stock is deducted now; payment can follow later."
-            backHref={route('sales.invoices.index')}
+            title={amending ? `Amend ${invoice.receipt_no}` : editing ? `Edit ${quotation.quote_no}` : isQuote ? 'New Quotation' : quotation ? `Invoice from ${quotation.quote_no}` : 'New Invoice'}
+            description={amending ? 'The invoice keeps its number, date and payments. Stock is corrected, and the version before this change is kept.' : editing ? 'Saving makes a new revision. The version before this change is kept.' : isQuote ? 'Offer prices to a customer. No stock is taken until you create the invoice.' : 'Bill a customer. Stock is deducted now; payment can follow later.'}
+            backHref={route(isQuote || quotation ? 'sales.quotations.index' : 'sales.invoices.index')}
             onSubmit={submit}
             processing={form.processing}
-            canSubmit={lines.some((l) => l.product_id) && !overdrawn && !!data.customer_name.trim()}
-            submitLabel={payment === 'later' ? 'Issue invoice' : payment === 'full' ? 'Issue paid invoice' : 'Issue invoice with deposit'}
+            canSubmit={lines.some((l) => l.product_id) && !overdrawn && !!data.customer_name.trim() && !(amending && (!data.reason.trim() || belowPaid))}
+            submitLabel={editing ? `Save revision ${source.version + 1}` : isQuote ? 'Save quotation' : payment === 'later' ? 'Issue invoice' : payment === 'full' ? 'Issue paid invoice' : 'Issue invoice with deposit'}
             details={(
                 <>
+                    {(gone.length > 0 || errors.quotation_id || errors.quotation || errors.version) && (
+                        <Alert variant="destructive" className="md:col-span-2">
+                            <AlertDescription>
+                                {errors.quotation_id || errors.quotation || errors.version || `No longer sold, so left out: ${gone.map((i) => i.product_name).join(', ')}.`}
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     <FormField label="Customer name" htmlFor="customer_name" required error={errors.customer_name}>
                         <Input id="customer_name" value={data.customer_name} onChange={(e) => setData('customer_name', e.target.value)} placeholder="Contact person" />
                     </FormField>
@@ -110,22 +156,24 @@ export default function CreateInvoice({ products = [], availableStock = {}, paym
                     <FormField label="Billing address" htmlFor="customer_address" error={errors.customer_address} className="md:col-span-2">
                         <Textarea id="customer_address" rows={2} value={data.customer_address} onChange={(e) => setData('customer_address', e.target.value)} />
                     </FormField>
-                    <FormField label="Invoice date" htmlFor="sale_date" required error={errors.sale_date}>
-                        <DatePicker id="sale_date" value={data.sale_date} onChange={(v) => v && setDate(v)} />
+                    <FormField label={isQuote ? 'Quotation date' : 'Invoice date'} htmlFor="sale_date" required error={errors.sale_date}>
+                        {amending
+                            ? <Input id="sale_date" value={formatDate(data.sale_date)} disabled />
+                            : <DatePicker id="sale_date" value={data.sale_date} onChange={(v) => v && setDate(v)} />}
                     </FormField>
                     <div className="grid grid-cols-2 gap-3">
-                        <FormField label="Terms" htmlFor="terms">
+                        <FormField label={isQuote ? 'Valid for' : 'Terms'} htmlFor="terms">
                             <select
                                 id="terms"
                                 className={selectClass}
                                 value={terms ?? 'custom'}
                                 onChange={(e) => setTermDays(e.target.value === 'custom' ? null : Number(e.target.value))}
                             >
-                                {TERMS.map((t) => <option key={t.days} value={t.days}>{t.label}</option>)}
+                                {TERMS.filter((t) => !isQuote || t.days > 0).map((t) => <option key={t.days} value={t.days}>{t.label}</option>)}
                                 <option value="custom">Custom</option>
                             </select>
                         </FormField>
-                        <FormField label="Due date" htmlFor="due_date" error={errors.due_date}>
+                        <FormField label={isQuote ? 'Valid until' : 'Due date'} htmlFor="due_date" error={errors.due_date}>
                             <DatePicker id="due_date" value={data.due_date} onChange={(v) => { if (v) { setTerms(null); setData('due_date', v); } }} />
                         </FormField>
                     </div>
@@ -137,16 +185,16 @@ export default function CreateInvoice({ products = [], availableStock = {}, paym
                             </select>
                         </FormField>
                     )}
-                    <FormField label="Notes" htmlFor="notes" error={errors.notes} className="md:col-span-2" hint="Printed on the invoice, e.g. bank details or delivery terms">
+                    <FormField label="Notes" htmlFor="notes" error={errors.notes} className="md:col-span-2" hint={`Printed on the ${type}, e.g. delivery terms`}>
                         <Textarea id="notes" rows={2} value={data.notes} onChange={(e) => setData('notes', e.target.value)} />
                     </FormField>
                 </>
             )}
             items={(
                 <LineItemsEditor
-                    mode="out"
+                    mode={isQuote || amending ? 'quote' : 'out'}
                     products={products}
-                    available={availableStock}
+                    available={isQuote || amending ? undefined : availableStock}
                     lines={lines}
                     onChange={setLines}
                     showSalesPrice
@@ -156,11 +204,19 @@ export default function CreateInvoice({ products = [], availableStock = {}, paym
             extra={(
                 <Card>
                     <CardHeader>
-                        <CardTitle>Total & payment</CardTitle>
-                        <CardDescription>Record a payment now, or leave it unpaid and record payments from the Invoices page.</CardDescription>
+                        <CardTitle>{isQuote || amending ? 'Total' : 'Total & payment'}</CardTitle>
+                        {!isQuote && !amending && <CardDescription>Record a payment now, or leave it unpaid and record payments from the Invoices page.</CardDescription>}
                     </CardHeader>
                     <CardContent className="grid gap-6 md:grid-cols-2">
-                        <div className="space-y-4">
+                        {editing && (
+                            <FormField
+                                label="Reason for the change" htmlFor="reason" required={amending} error={errors.reason}
+                                hint={amending ? 'Kept in the invoice history. Not printed.' : 'Optional. Kept in the quotation history, not printed.'}
+                            >
+                                <Textarea id="reason" rows={3} maxLength={255} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />
+                            </FormField>
+                        )}
+                        {!isQuote && !amending && <div className="space-y-4">
                             <div className="grid grid-cols-3 gap-2">
                                 {PAYMENT_OPTIONS.map((o) => (
                                     <button
@@ -199,9 +255,9 @@ export default function CreateInvoice({ products = [], availableStock = {}, paym
                                     </FormField>
                                 </div>
                             )}
-                        </div>
+                        </div>}
 
-                        <dl className="space-y-2 rounded-lg border p-4 text-sm">
+                        <dl className="space-y-2 rounded-lg border p-4 text-sm md:col-start-2">
                             <div className="flex justify-between">
                                 <dt className="text-muted-foreground">Subtotal</dt>
                                 <dd className="tabular-nums">{formatMoney(subtotal)}</dd>
@@ -219,18 +275,40 @@ export default function CreateInvoice({ products = [], availableStock = {}, paym
                                 </dd>
                             </div>
                             {errors.discount && <p className="text-right text-xs text-destructive">{errors.discount}</p>}
+                            {tax.service_charge_enabled && (
+                                <div className="flex items-center justify-between gap-2">
+                                    <dt>
+                                        <label className="flex items-center gap-2 text-muted-foreground">
+                                            <input type="checkbox" className="rounded border-input" checked={data.service_charge} onChange={(e) => setData('service_charge', e.target.checked)} />
+                                            Service charge {percent(tax.service_charge_rate)}
+                                        </label>
+                                    </dt>
+                                    <dd className="tabular-nums">{formatMoney(sums.serviceCharge)}</dd>
+                                </div>
+                            )}
+                            {!tax.inclusive && taxes.map((r) => (
+                                <div key={r.key} className="flex justify-between"><dt className="text-muted-foreground">{r.label}</dt><dd className="tabular-nums">{formatMoney(r.amount)}</dd></div>
+                            ))}
+                            {rounding !== 0 && (
+                                <div className="flex justify-between"><dt className="text-muted-foreground">Rounding (cash)</dt><dd className="tabular-nums">{formatMoney(rounding)}</dd></div>
+                            )}
                             <div className="flex justify-between border-t pt-2 text-base font-semibold">
                                 <dt>Total</dt>
                                 <dd className="tabular-nums">RM {formatMoney(total)}</dd>
                             </div>
-                            <div className="flex justify-between">
-                                <dt className="text-muted-foreground">Paid now</dt>
+                            {tax.inclusive && taxes.map((r) => (
+                                <div key={r.key} className="flex justify-between text-xs text-muted-foreground"><dt>{r.label}</dt><dd className="tabular-nums">{formatMoney(r.amount)}</dd></div>
+                            ))}
+                            {errors.expected_total && <p className="text-right text-xs text-destructive">{errors.expected_total}</p>}
+                            {!isQuote && <><div className="flex justify-between">
+                                <dt className="text-muted-foreground">{amending ? 'Already paid' : 'Paid now'}</dt>
                                 <dd className="tabular-nums">{formatMoney(paidNow)}</dd>
                             </div>
                             <div className="flex justify-between font-semibold">
                                 <dt>Balance due</dt>
                                 <dd className={cn('tabular-nums', paidNow > total && 'text-destructive')}>RM {formatMoney(Math.max(0, total - paidNow))}</dd>
-                            </div>
+                            </div></>}
+                            {belowPaid && <p className="text-right text-xs text-destructive">More than this is already paid. Refund the customer and remove the payment first.</p>}
                         </dl>
                     </CardContent>
                 </Card>

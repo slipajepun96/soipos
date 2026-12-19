@@ -31,11 +31,12 @@ class ProductCategoryController extends Controller
                 'product_categories_name' => 'required|string|max:255',
                 'product_categories_sub_level' => 'required|string|max:2',
                 'product_categories_parent_uuid' => 'nullable|string|max:255',
+                'tax_rate' => 'nullable|numeric|min:0|max:100',
             ]);
 
             $product_category = new ProductCategory($validatedData);
             $product_category->save();
-            return Redirect::route('productCategories.index')->with('success', 'Product Category added successfully.');
+            return redirect()->back()->with('success', 'Product Category added successfully.');
         } catch (\Throwable $e) {
             return $this->failed($e, 'save the product category');
         }
@@ -50,6 +51,7 @@ class ProductCategoryController extends Controller
                 'product_categories_name' => 'required|string|max:255',
                 'product_categories_sub_level' => 'required|string|max:2',
                 'product_categories_parent_uuid' => 'nullable|string|max:255',
+                'tax_rate' => 'nullable|numeric|min:0|max:100',
             ]);
 
             if ($validatedData['product_categories_sub_level'] === '1') {

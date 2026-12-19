@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SoiPOS</string>
+    <string name="title_activity_main">SoiPOS</string>
+    <string name="package_name">dev.slipa.soipos</string>
+    <string name="custom_url_scheme">dev.slipa.soipos</string>
+</resources>

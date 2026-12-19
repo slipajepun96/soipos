@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { format, startOfMonth, subDays } from 'date-fns';
-import { Ban, CalendarDays, Eye, FileText, Printer, Search, ShoppingCart } from 'lucide-react';
+import { Ban, CalendarDays, Eye, FileText, Percent, Printer, Search, ShoppingCart } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent } from '@/Components/ui/card';
 import { Input } from '@/Components/ui/input';
@@ -26,7 +26,7 @@ const ymd = (d) => format(d, 'yyyy-MM-dd');
 const time = (iso) => (iso ? format(new Date(iso), 'HH:mm') : '');
 const PAYMENT_METHODS = ['Cash', 'Card', 'E-Wallet', 'Bank Transfer'];
 
-export default function SalesIndex({ filters, sales = [], summary }) {
+export default function SalesIndex({ filters, sales = [], summary, showTaxReport = false }) {
     const [query, setQuery] = useState('');
     const [viewing, setViewing] = useState(null);
     const [voiding, setVoiding] = useState(null);
@@ -55,7 +55,7 @@ export default function SalesIndex({ filters, sales = [], summary }) {
     return (
         <InventoryPage
             title="Sales"
-            description={`Receipts and invoices for ${period}`}
+            description={`Cash sales and invoices for ${period}`}
             actions={(
                 <>
                     <Button variant="outline" asChild>
@@ -67,9 +67,14 @@ export default function SalesIndex({ filters, sales = [], summary }) {
                     <Button variant="outline" asChild>
                         <Link href={route('sales.invoices.index')}>
                             <FileText />
-                            Invoices
+                            Quotes & Invoices
                         </Link>
                     </Button>
+                    {showTaxReport && (
+                        <Button variant="outline" asChild>
+                            <Link href={route('sales.tax')}><Percent />Tax report</Link>
+                        </Button>
+                    )}
                     <Button asChild>
                         <Link href={route('sales.pos')}>
                             <ShoppingCart />
@@ -107,7 +112,7 @@ export default function SalesIndex({ filters, sales = [], summary }) {
             </Card>
 
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <Stat label="Net sales" value={`RM ${formatMoney(summary.net)}`} hint={`${summary.count} sale${summary.count === 1 ? '' : 's'}${summary.discount > 0 ? ` · RM ${formatMoney(summary.discount)} discount` : ''}`} strong />
+                <Stat label="Net sales" value={`RM ${formatMoney(summary.net)}`} hint={`${summary.count} sale${summary.count === 1 ? '' : 's'}${summary.discount > 0 ? ` · RM ${formatMoney(summary.discount)} discount` : ''}${summary.tax > 0 ? ` · incl. RM ${formatMoney(summary.tax)} tax` : ''}`} strong />
                 <Stat label="Collected" value={`RM ${formatMoney(summary.collected)}`} hint="Payments received in this period" />
                 <Stat label="On credit" value={`RM ${formatMoney(summary.on_credit)}`} hint="Unpaid from these sales" alert={summary.on_credit > 0} />
                 <Stat label="Voided" value={summary.voided} />
@@ -187,7 +192,7 @@ export default function SalesIndex({ filters, sales = [], summary }) {
                                                 <a
                                                     href={route(sale.document_type === 'invoice' ? 'sales.invoice' : 'sales.receipt', sale.id)}
                                                     target="_blank" rel="noopener"
-                                                    aria-label={sale.document_type === 'invoice' ? 'Invoice PDF' : 'Receipt'}
+                                                    aria-label={sale.document_type === 'invoice' ? 'Invoice PDF' : 'Print cash sale'}
                                                 >
                                                     {sale.document_type === 'invoice' ? <FileText /> : <Printer />}
                                                 </a>

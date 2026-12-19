@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\CurrentStore;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,12 +14,17 @@ class Store extends Model
 {
     use HasUuids;
 
-    protected $fillable = ['name', 'code', 'short_code', 'is_active'];
+    protected $fillable = ['company_id', 'name', 'code', 'short_code', 'is_active'];
 
     /** Allowed short code: 2-6 capital letters / digits, starting with a letter. */
     public const SHORT_CODE_PATTERN = '/^[A-Z][A-Z0-9]{1,5}$/';
 
     protected $casts = ['is_active' => 'boolean'];
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
 
     public function users(): BelongsToMany
     {

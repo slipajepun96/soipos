@@ -16,6 +16,7 @@ import {
     Trash2,
     XCircle,
 } from 'lucide-react';
+import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
@@ -48,13 +49,13 @@ export default function SessionShow({ session, orders = [], summary, stats }) {
     const closed = session.status === 'closed';
 
     const toggleForm = () => router.post(route('preorders.toggle', session.id), {}, { preserveScroll: true });
-    const newLink = () => {
-        if (window.confirm('Make a new link? The old link will stop working for customers.')) {
+    const newLink = async () => {
+        if (await confirmDialog({ title: 'Make a new link?', description: 'The old link will stop working for customers.', confirmLabel: 'Make new link' })) {
             router.post(route('preorders.link', session.id), {}, { preserveScroll: true });
         }
     };
-    const remove = () => {
-        if (window.confirm(`Delete "${session.name}"?`)) router.delete(route('preorders.destroy', session.id));
+    const remove = async () => {
+        if (await confirmDialog({ title: `Delete "${session.name}"?`, confirmLabel: 'Delete' })) router.delete(route('preorders.destroy', session.id));
     };
 
     const printSlips = (ids = selected) => openPdf(route('preorders.slips', ids.length ? { session: session.id, ids: ids.join(',') } : session.id));
@@ -179,8 +180,14 @@ function OrdersTab({ orders, selected, setSelected, printSlips }) {
     const toggleAll = () => setSelected(allChecked ? selected.filter((id) => !visible.some((o) => o.id === id)) : [...new Set([...selected, ...visible.map((o) => o.id)])]);
     const toggle = (id) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
 
-    const cancel = (order) => {
-        const reason = window.prompt(`Cancel order ${order.order_no} for ${order.customer_name}?\nReason (optional):`, '');
+    const cancel = async (order) => {
+        const reason = await confirmDialog({
+            title: `Cancel order ${order.order_no}?`,
+            description: `This is ${order.customer_name}'s order.`,
+            input: { label: 'Reason (optional)', placeholder: 'e.g. Customer changed their mind', maxLength: 255 },
+            confirmLabel: 'Cancel order',
+            cancelLabel: 'Keep order',
+        });
         if (reason === null) return;
         router.post(route('preorders.orders.cancel', order.id), { reason }, { preserveScroll: true });
     };
@@ -272,7 +279,7 @@ function OrdersTab({ orders, selected, setSelected, printSlips }) {
                                                     </>
                                                 )}
                                                 {order.status === 'collected' && order.sale && (
-                                                    <DropdownMenuItem onSelect={() => openPdf(route('sales.receipt', order.sale.id))}><Printer />Receipt</DropdownMenuItem>
+                                                    <DropdownMenuItem onSelect={() => openPdf(route('sales.receipt', order.sale.id))}><Printer />Cash sale</DropdownMenuItem>
                                                 )}
                                                 {order.status === 'cancelled' && (
                                                     <DropdownMenuItem onSelect={() => restore(order)}><RotateCcw />Restore order</DropdownMenuItem>

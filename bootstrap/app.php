@@ -1,7 +1,12 @@
 <?php
 
+use App\Http\Middleware\AuthenticatePosDevice;
+use App\Http\Middleware\EnsureCompanyOwner;
 use App\Http\Middleware\EnsureMasterAdmin;
+use App\Http\Middleware\EnsurePosUnlocked;
+use App\Http\Middleware\EnsureRoleAllowed;
 use App\Http\Middleware\EnsureStoreSelected;
+use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveStore;
 use App\Support\ErrorDescriber;
@@ -17,6 +22,7 @@ use Illuminate\Validation\ValidationException;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -40,14 +46,27 @@ return Application::configure(basePath: dirname(__DIR__))
             before: SubstituteBindings::class,
             prepend: EnsureStoreSelected::class,
         );
+        $middleware->prependToPriorityList(
+            before: SubstituteBindings::class,
+            prepend: AuthenticatePosDevice::class,
+        );
+
+        // Payment gateway notifications come from the provider, without a CSRF token.
+        // The phone app's login comes from the app's own address, and carries a ticket that works once.
+        $middleware->validateCsrfTokens(except: ['billing/webhook', 'app/enter']);
 
         $middleware->alias([
             'store' => EnsureStoreSelected::class,
             'master' => EnsureMasterAdmin::class,
+            'subscribed' => EnsureSubscriptionActive::class,
+            'owner' => EnsureCompanyOwner::class,
+            'role.allowed' => EnsureRoleAllowed::class,
+            'pos.device' => AuthenticatePosDevice::class,
+            'pos.unlocked' => EnsurePosUnlocked::class,
         ]);
 
         // Signed-in visitors of guest pages (login): admins go to the admin area, staff to the POS.
-        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->is_master_admin && ! $request->session()->has('store_id')
+        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->is_master_admin && ! $request->user()->company_id && ! $request->session()->has('store_id')
             ? route('admin.dashboard')
             : route('dashboard'));
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('admin', 'admin/*') ? route('admin.login') : route('login'));

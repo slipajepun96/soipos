@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Store pages need a signed-in user working in a store they are assigned to. */
+/** Store pages need a signed-in user working in a store they may use. */
 class EnsureStoreSelected
 {
     public function handle(Request $request, Closure $next): Response
@@ -18,8 +18,15 @@ class EnsureStoreSelected
         }
 
         $user = $request->user();
-        if ($user?->is_master_admin && ! $request->session()->has('store_id')) {
+        if ($user?->is_master_admin && ! $user->company_id && ! $request->session()->has('store_id')) {
             return redirect()->route('admin.dashboard');
+        }
+
+        // Signed in but no store yet (or it was closed meanwhile): pick one.
+        if ($user?->is_active) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Select your store first.'], 409)
+                : redirect()->route('store.choose');
         }
 
         Auth::guard('web')->logout();
@@ -28,7 +35,7 @@ class EnsureStoreSelected
 
         $message = $user && ! $user->is_active
             ? 'Your account is disabled. Contact your administrator.'
-            : 'Please log in and select your store.';
+            : 'Please log in.';
 
         return $request->expectsJson()
             ? response()->json(['message' => $message], 401)

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CompanyRule;
 use App\Support\StoreRule;
 use App\Models\Preorder;
 use App\Models\PreorderSession;
@@ -217,6 +218,7 @@ class PreorderSessionController extends Controller
             'products' => Product::where('is_active', '1')->orderBy('product_name')
                 ->get(['id', 'product_name', 'product_sku_code', 'product_unit', 'product_num_of_measure', 'product_price']),
             'events' => SalesEvent::where('status', 'open')->orderBy('start_date')->get(['id', 'name']),
+            'tax' => \App\Support\Tax::current(),
         ];
     }
 
@@ -233,7 +235,7 @@ class PreorderSessionController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.id' => ['nullable', 'string'],
             // Empty product = an item not in the product list: sold and reported, no stock moved.
-            'items.*.product_id' => ['nullable', 'string', StoreRule::exists('products')],
+            'items.*.product_id' => ['nullable', 'string', CompanyRule::exists('products')],
             'items.*.label' => ['required', 'string', 'max:255'],
             'items.*.unit_quantity' => ['required', 'integer', 'min:1'],
             'items.*.price' => ['required', 'numeric', 'min:0'],

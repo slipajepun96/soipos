@@ -158,6 +158,10 @@ export default function PreorderForm({ token, shop, session, accepting, items = 
                             </CardContent>
                         </Card>
                     )}
+                    <p className="px-1 text-xs text-muted-foreground">
+                        Your name, phone and address are used only by this store to prepare and hand over your order.
+                        See the <a href={route('privacy')} target="_blank" rel="noreferrer" className="underline underline-offset-4">privacy notice</a> (Bahasa Malaysia &amp; English).
+                    </p>
                 </form>
             )}
         </PublicShell>

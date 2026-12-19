@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Camera, ImageIcon, Loader2, ReceiptText, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { Button } from '@/Components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { shrinkImage } from '@/lib/image';
@@ -139,7 +140,7 @@ export function PaymentProofCell({ saleId, payment, canEdit, onChanged }) {
     const busy = picker.busy || uploading;
 
     const remove = async () => {
-        if (!window.confirm('Remove this payment proof photo?')) return;
+        if (!(await confirmDialog({ title: 'Remove this payment proof photo?', confirmLabel: 'Remove' }))) return;
         try {
             await axios.delete(route('sales.payments.proof.destroy', [saleId, payment.id]));
             toast.success('Payment proof removed.');

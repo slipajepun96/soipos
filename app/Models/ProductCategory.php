@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\BelongsToStore;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Notifications\Notifiable;
@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 class ProductCategory extends Model
 {
-    use BelongsToStore;
+    use BelongsToCompany;
     use HasFactory, Notifiable;
 
     protected $keyType = 'string'; // Set the key type to UUID
@@ -30,7 +30,10 @@ class ProductCategory extends Model
         'product_categories_name',
         'product_categories_sub_level',//1 -main , 2 - sub , 3 - sub(size)
         'product_categories_parent_uuid',
+        'tax_rate', // null = as the parent category / company, 0 = not taxed
     ];
+
+    protected $casts = ['tax_rate' => 'float'];
 
     public function products()
     {

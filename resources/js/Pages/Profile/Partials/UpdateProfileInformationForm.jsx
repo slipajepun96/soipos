@@ -64,7 +64,7 @@ export default function UpdateProfileInformation({
                         readOnly
                         disabled
                     />
-                    <p className="mt-1 text-xs text-muted-foreground">You sign in with this Google account. Ask the master admin to change it.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">You log in with this email. Ask your company owner to change it.</p>
                 </div>
 
                 <div className="flex items-center gap-4">

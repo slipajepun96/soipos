@@ -17,7 +17,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Subscription payments: the gateway chosen in config/billing.php.
+        $this->app->singleton(\App\Billing\PaymentGateway::class, function () {
+            $gateway = config('billing.gateway');
+            $class = config("billing.gateways.{$gateway}")
+                ?? throw new \InvalidArgumentException("Unknown BILLING_GATEWAY \"{$gateway}\".");
+
+            return $this->app->make($class);
+        });
     }
 
     /**
@@ -32,6 +39,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Separate counters, so staff signing in never use up a customer's form submissions.
         RateLimiter::for('google-login', fn (Request $request) => Limit::perMinute(20)->by('google|'.$request->ip()));
-        RateLimiter::for('public-form', fn (Request $request) => Limit::perMinute(10)->by('form|'.$request->route()?->getName().'|'.$request->ip()));
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(10)->by('login|'.$request->ip()));
+        RateLimiter::for('sign-up', fn (Request $request) => Limit::perHour(10)->by('signup|'.$request->ip()));
+        // Guessing a personal code (POS lock, manager approval).
+        RateLimiter::for('scan-code', fn (Request $request) => Limit::perMinute(15)->by('scan|'.($request->user()?->getKey() ?? $request->ip())));
+        RateLimiter::for('public-form',fn (Request $request) => Limit::perMinute(10)->by('form|'.$request->route()?->getName().'|'.$request->ip()));
     }
 }

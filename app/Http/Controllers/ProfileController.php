@@ -28,9 +28,25 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        // Name only: the email is the user's Google sign-in and is managed by the master admin.
+        // Name only: the email is the login and is changed by the company owner.
         $request->user()->update(['name' => $request->validated('name')]);
 
         return Redirect::route('profile.edit')->with(['type' => 'success', 'message' => 'Profile saved.']);
+    }
+
+    /** Change your own password (needs the current one). */
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::defaults(), 'different:current_password'],
+        ], [
+            'current_password.current_password' => 'The current password is wrong.',
+            'password.different' => 'Choose a password different from the current one.',
+        ]);
+
+        $request->user()->update(['password' => $validated['password']]);
+
+        return back()->with(['type' => 'success', 'message' => 'Password changed.']);
     }
 }

@@ -4,14 +4,17 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
+    /* Background and border carry an app- prefix because Ionic components set their own
+       --background and --border, which everything inside them inherits. */
+    /* The accent is blue teal. Change --primary here and the Ionic colours below together. */
+    --app-background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
     --card-foreground: 0 0% 3.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
+    --primary: 191 88% 28%;
+    --primary-foreground: 0 0% 100%;
     --secondary: 0 0% 96.1%;
     --secondary-foreground: 0 0% 9%;
     --muted: 0 0% 96.1%;
@@ -20,10 +23,10 @@
     --accent-foreground: 0 0% 9%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
+    --app-border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
+    --ring: 191 88% 28%;
+    --chart-1: 191 88% 28%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
@@ -31,7 +34,7 @@
     --radius: 0.5rem
   }
   .dark {
-    --background: 0 0% 3.9%;
+    --app-background: 0 0% 3.9%;
     --foreground: 0 0% 98%;
     --card: 0 0% 3.9%;
     --card-foreground: 0 0% 98%;
@@ -47,7 +50,7 @@
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
+    --app-border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
     --ring: 0 0% 83.1%;
     --chart-1: 220 70% 50%;
@@ -65,15 +68,53 @@
   body {
     @apply bg-background text-foreground;
   }
+  [type='checkbox'], [type='radio'] {
+    color: hsl(var(--primary));
+  }
 }
 
 /* PWA: keep content clear of the phone's rounded corners, notch and home indicator. */
 @layer utilities {
-  .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+  .pt-safe { padding-top: var(--ion-safe-area-top); }
   /* bottom of every page */
-  .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem); }
+  .pb-safe { padding-bottom: calc(var(--ion-safe-area-bottom) + 2rem); }
   /* bars fixed to the bottom of the screen */
-  .pb-safe-bar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem); }
+  .pb-safe-bar { padding-bottom: calc(var(--ion-safe-area-bottom) + 0.75rem); }
   /* pages with a fixed bottom bar (content must scroll past it) */
-  .pb-safe-pos { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem); }
+  .pb-safe-pos { padding-bottom: calc(var(--ion-safe-area-bottom) + 6.5rem); }
+}
+
+/* Ionic, in the same colours as the tokens above. */
+:root {
+  --ion-font-family: 'Inter Variable', system-ui, sans-serif;
+  --ion-background-color: #fbfbfb;
+  --ion-background-color-rgb: 251, 251, 251;
+  --ion-text-color: hsl(var(--foreground));
+  --ion-color-primary: #096f86;
+  --ion-color-primary-rgb: 9, 111, 134;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #086276;
+  --ion-color-primary-tint: #227d92;
+  --ion-safe-area-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --ion-safe-area-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --ion-safe-area-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --ion-safe-area-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+/* Signed-in pages fill the screen and scroll inside it. Public pages scroll normally, which is
+   why Ionic's structure.css (it locks <body>) is not imported. */
+ion-app.ion-page { position: static; display: block; contain: none; }
+.app-frame { position: fixed; inset: 0; overflow: hidden; }
+/* Phones held sideways: keep clear of the camera cutout. */
+body { padding-inline: var(--ion-safe-area-left) var(--ion-safe-area-right); }
+#app-main { left: var(--ion-safe-area-left); right: var(--ion-safe-area-right); }
+.app-menu { --width: min(100%, calc(20rem + var(--ion-safe-area-left))); --background: hsl(var(--app-background)); }
+.app-menu, .app-menu::part(container), .app-menu::part(backdrop), #app-main { outline: none; }
+
+@media print {
+  .app-frame, .app-frame .ion-page, .app-frame ion-content, .app-frame .ion-content-scroll-host {
+    position: static; display: block; height: auto; overflow: visible; contain: none;
+  }
+  .app-frame ion-content::part(scroll) { position: static; overflow: visible; }
 }

@@ -1,41 +1,19 @@
-import { useEffect, useState } from 'react';
-import { Head, Link, usePage } from '@inertiajs/react';
-import { Loader2, Store } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import GuestLayout from '@/Layouts/GuestLayout';
-import GoogleButton from '@/Components/GoogleButton';
+import { Button } from '@/Components/ui/button';
+import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/Components/ui/select';
+import { hasAppPos } from '@/lib/appPos';
+import { isNativeApp } from '@/lib/native';
 
-const LAST_STORE = 'soipos.login.store';
+/** Company owners and staff: email and password. The store is chosen afterwards. */
+export default function Login({ status }) {
+    const form = useForm({ email: '', password: '', remember: true });
 
-/** Store staff: choose the store, then sign in with an approved Google account. */
-export default function Login({ status, stores = [] }) {
-    const { errors } = usePage().props;
-    const [storeId, setStoreId] = useState('');
-    const [storeError, setStoreError] = useState(errors.store_id || '');
-    const [leaving, setLeaving] = useState(false);
-
-    // Pre-select the store used last time on this device (or the only store).
-    // After "Wrong store", start with no store so the person chooses again.
-    useEffect(() => {
-        if (errors.store_id) {
-            try { window.localStorage.removeItem(LAST_STORE); } catch { /* ignore */ }
-            return;
-        }
-        let last = null;
-        try { last = window.localStorage.getItem(LAST_STORE); } catch { /* ignore */ }
-        const pick = stores.find((s) => s.id === last)?.id ?? (stores.length === 1 ? stores[0].id : '');
-        if (pick) setStoreId(pick);
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-    const signIn = () => {
-        if (!storeId) {
-            setStoreError('Select your store.');
-            return;
-        }
-        try { window.localStorage.setItem(LAST_STORE, storeId); } catch { /* ignore */ }
-        setLeaving(true);
-        window.location.assign(route('auth.google', { intent: 'store', store_id: storeId }));
+    const submit = (e) => {
+        e.preventDefault();
+        form.post(route('login.store'), { onFinish: () => form.reset('password') });
     };
 
     return (
@@ -44,47 +22,57 @@ export default function Login({ status, stores = [] }) {
             <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-8 py-8 md:py-16 lg:grid-cols-2 lg:gap-16">
                 <div className="flex flex-col justify-center">
                     <h1 className="text-4xl font-extrabold tracking-tight md:text-5xl lg:text-6xl">SoiPOS</h1>
-                    <p className="mt-2 text-lg text-muted-foreground">v.0.1</p>
+                    <p className="mt-3 text-lg text-muted-foreground">Point of sale, stock and pre-orders for your stores.</p>
                 </div>
 
-                <div className="w-full min-w-0 space-y-6 md:rounded-lg md:bg-background md:p-8 md:shadow-xl">
+                <form onSubmit={submit} className="w-full min-w-0 space-y-5 md:rounded-lg md:bg-background md:p-8 md:shadow-xl">
                     <div className="space-y-1">
-                        <h2 className="text-2xl font-bold">Login</h2>
-                        <p className="text-sm text-muted-foreground">Choose your store, then sign in with your Google account.</p>
+                        <h2 className="text-2xl font-bold">Log in</h2>
+                        <p className="text-sm text-muted-foreground">Use the email and password your company gave you.</p>
                     </div>
 
-                    {status && <p className="text-sm font-medium">{status}</p>}
+                    {status && <p className="rounded-md bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{status}</p>}
 
                     <div className="space-y-2">
-                        <Label htmlFor="store_id">Store</Label>
-                        <Select value={storeId} onValueChange={(v) => { setStoreId(v); setStoreError(''); }}>
-                            <SelectTrigger id="store_id" className="h-11 min-w-0 gap-2" aria-invalid={storeError ? true : undefined}>
-                                <Store className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                <span className="min-w-0 flex-1 truncate text-left"><SelectValue placeholder="Select your store" /></span>
-                            </SelectTrigger>
-                            <SelectContent className="max-w-[calc(100vw-2rem)]">
-                                {stores.length === 0 && <div className="px-2 py-1.5 text-sm text-muted-foreground">No stores yet</div>}
-                                {stores.map((s) => <SelectItem key={s.id} value={s.id} className="whitespace-normal">{s.name}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                        {storeError && <p className="text-sm font-medium text-destructive">{storeError}</p>}
+                        <Label htmlFor="email">Email</Label>
+                        <Input id="email" type="email" autoComplete="username" value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} className="h-11" autoFocus={!isNativeApp} />
+                        {form.errors.email && <p className="text-sm text-destructive">{form.errors.email}</p>}
                     </div>
 
-                    <GoogleButton onClick={signIn} disabled={leaving}>
-                        {leaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                        Continue with Google
-                    </GoogleButton>
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                            <Label htmlFor="password">Password</Label>
+                            <Link href={route('password.request')} className="text-xs text-muted-foreground underline-offset-4 hover:underline">Forgot password?</Link>
+                        </div>
+                        <Input id="password" type="password" autoComplete="current-password" value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} className="h-11" />
+                        {form.errors.password && <p className="text-sm text-destructive">{form.errors.password}</p>}
+                    </div>
 
-                    {errors.google && (
-                        <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive">{errors.google}</p>
+                    {!hasAppPos && ( // the app always stays signed in
+                        <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" className="rounded border-input" checked={form.data.remember} onChange={(e) => form.setData('remember', e.target.checked)} />
+                            Keep me logged in on this device
+                        </label>
+                    )}
+
+                    <Button type="submit" className="h-11 w-full" disabled={form.processing}>
+                        {form.processing && <Loader2 className="animate-spin" />}Log in
+                    </Button>
+
+                    {!isNativeApp && (
+                        <div className="rounded-md border bg-muted/50 p-4 text-sm">
+                            <p className="font-medium">New to SoiPOS?</p>
+                            <p className="mt-1 text-muted-foreground">Set up your company and first store in a minute.</p>
+                            <Link href={route('register')} className="mt-2 inline-block font-medium underline underline-offset-4">Start a free trial</Link>
+                        </div>
                     )}
 
                     <p className="border-t pt-4 text-center text-xs text-muted-foreground">
-                        Only Google accounts approved by your administrator can sign in.
-                        <br />
-                        Master admin? <Link href={route('admin.login')} className="underline hover:text-foreground">Admin login</Link>
+                        {!isNativeApp && <><Link href={route('landing')} className="underline hover:text-foreground">About SoiPOS</Link>{' · '}</>}
+                        <Link href={route('privacy')} className="underline hover:text-foreground">Privacy</Link>
+                        {!isNativeApp && <>{' · '}<Link href={route('admin.login')} className="underline hover:text-foreground">Admin login</Link></>}
                     </p>
-                </div>
+                </form>
             </div>
         </GuestLayout>
     );

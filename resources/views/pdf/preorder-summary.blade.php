@@ -50,7 +50,10 @@
                 <div class="label">{{ $shop['store_name'] }} · Packing summary</div>
                 <h1>{{ $session->name }}</h1>
             </td>
-            <td class="right muted">Printed {{ now()->format('d/m/Y H:i') }}</td>
+            <td class="right muted">
+                @include('pdf.partials.logo', ['shop' => $shop, 'width' => 140, 'height' => 45, 'align' => 'right', 'gap' => 4])
+                Printed {{ now()->format('d/m/Y H:i') }}
+            </td>
         </tr>
     </table>
     <table class="meta">

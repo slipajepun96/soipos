@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\BelongsToStore;
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Notifications\Notifiable;
@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class Product extends Model
 {
-    use BelongsToStore;
+    use BelongsToCompany;
     use HasFactory, Notifiable;
 
     protected $keyType = 'string'; // Set the key type to UUID
@@ -41,10 +41,11 @@ class Product extends Model
         'track_stock',
         'is_bundle',
         'sold_by',
+        'tax_rate', // null = as the category / company, 0 = not taxed
     ];
 
     /** false = sold without keeping stock (no stock checks, no stock documents). */
-    protected $casts = ['track_stock' => 'boolean', 'is_bundle' => 'boolean'];
+    protected $casts = ['track_stock' => 'boolean', 'is_bundle' => 'boolean', 'tax_rate' => 'float'];
 
     /** Only products whose stock is kept. */
     public function scopeStocked($query)
@@ -67,7 +68,7 @@ class Product extends Model
     public static function assertQuantities(iterable $items, string $field = 'quantity', string $prefix = 'items'): void
     {
         $items = collect($items);
-        $products = static::withoutGlobalScope('store')->whereIn('id', $items->pluck('product_id')->filter())->get()->keyBy('id');
+        $products = static::withoutGlobalScope('company')->whereIn('id', $items->pluck('product_id')->filter())->get()->keyBy('id');
         foreach ($items as $index => $item) {
             $product = $products->get($item['product_id'] ?? null);
             $qty = (float) ($item[$field] ?? 0);

@@ -2,14 +2,24 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Receipt {{ $sale->receipt_no }}</title>
+    <title>{{ $sale->document_type === 'invoice' ? 'Receipt' : 'Cash Sale' }} {{ $sale->receipt_no }}</title>
     @php
         $money = fn ($v) => number_format((float) $v, 2);
         $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
     @endphp
     <style>
+        @font-face {
+            font-family: "Inter";
+            src: url("{{ resource_path('font/Inter-VariableFont_opsz,wght.ttf') }}") format("truetype");
+            font-weight: 400;
+        }
+        @font-face {
+            font-family: "Inter";
+            src: url("{{ resource_path('font/Inter-Bold.ttf') }}") format("truetype");
+            font-weight: 700;
+        }
         @page { margin: 10px 12px; }
-        body { color: #000; font-family: "DejaVu Sans", sans-serif; font-size: 8px; line-height: 1.35; margin: 0; }
+        body { color: #000; font-family: "Inter", sans-serif; font-size: 8px; line-height: 1.35; margin: 0; }
         .center { text-align: center; }
         .right { text-align: right; }
         .bold { font-weight: bold; }
@@ -24,12 +34,14 @@
     </style>
 </head>
 <body>
+    @include('pdf.partials.logo', ['shop' => $shop, 'width' => \App\Support\Logo::RECEIPT_WIDTH, 'height' => \App\Support\Logo::RECEIPT_HEIGHT, 'align' => 'center'])
     <div class="center">
         <div class="shop">{{ $shop['store_name'] }}</div>
         @if ($shop['company_name'])<div>{{ $shop['company_name'] }}@if ($shop['company_reg_no']) <span class="muted">({{ $shop['company_reg_no'] }})</span>@endif</div>@endif
         @if ($shop['address'])<div class="muted">{!! nl2br(e($shop['address'])) !!}</div>@endif
         @if ($shop['phone'])<div class="muted">Tel: {{ $shop['phone'] }}</div>@endif
         @if ($shop['email'])<div class="muted">{{ $shop['email'] }}</div>@endif
+        @if ($sale->tax_reg_no)<div class="muted">{{ $sale->tax_name }} No: {{ $sale->tax_reg_no }}</div>@endif
     </div>
 
     @if ($sale->status === 'voided')
@@ -38,7 +50,7 @@
 
     <div class="rule"></div>
     <table>
-        <tr><td>{{ $sale->document_type === 'invoice' ? 'Invoice' : 'Receipt' }}</td><td class="right bold">{{ $sale->receipt_no }}</td></tr>
+        <tr><td>{{ $sale->document_type === 'invoice' ? 'Invoice' : 'Cash sale' }}{{ $sale->version > 1 ? ' (rev. '.$sale->version.')' : '' }}</td><td class="right bold">{{ $sale->receipt_no }}</td></tr>
         <tr><td>Date</td><td class="right">{{ $sale->created_at->format('d/m/Y H:i') }}</td></tr>
         <tr><td>Cashier</td><td class="right">{{ $sale->cashier_name ?: '-' }}</td></tr>
         <tr><td>Customer</td><td class="right">{{ $sale->customer_name ?: 'Walk-in customer' }}</td></tr>
@@ -56,12 +68,13 @@
                     @if ($item->packs)
                         {{ $qty($item->packs) }} x {{ $money($item->unit_price) }}
                     @else
-                        @if (strtolower((string) $item->product_unit) === 'kg')
+                        @if ($item->isWeighed())
                             {{ $qty($item->quantity) }} kg x {{ $money($item->unit_price) }}/kg
                         @else
                             {{ $qty($item->quantity) }} x {{ $money($item->unit_price) }}
                         @endif
                     @endif
+                    @if ($sale->tax_name && $item->tax_rate == 0) &middot; No {{ $sale->tax_name }}@endif
                 </td>
                 <td class="right">{{ $money($item->line_total) }}</td>
             </tr>
@@ -74,7 +87,19 @@
         @if ($sale->discount > 0)
             <tr><td>Discount</td><td class="right">-{{ $money($sale->discount) }}</td></tr>
         @endif
+        @if ($sale->service_charge > 0)
+            <tr><td>Service charge {{ \App\Support\Tax::percent($sale->service_charge_rate) }}</td><td class="right">{{ $money($sale->service_charge) }}</td></tr>
+        @endif
+        @foreach ($sale->tax_inclusive ? [] : $sale->taxRows() as $row)
+            <tr><td>{{ $row['label'] }}</td><td class="right">{{ $money($row['amount']) }}</td></tr>
+        @endforeach
+        @if ($sale->rounding != 0)
+            <tr><td>Rounding (cash)</td><td class="right">{{ $money($sale->rounding) }}</td></tr>
+        @endif
         <tr class="total"><td>TOTAL (RM)</td><td class="right">{{ $money($sale->total) }}</td></tr>
+        @foreach ($sale->tax_inclusive ? $sale->taxRows() : [] as $row)
+            <tr><td class="muted">{{ $row['label'] }}</td><td class="right muted">{{ $money($row['amount']) }}</td></tr>
+        @endforeach
     </table>
     <div class="rule"></div>
 
@@ -102,7 +127,7 @@
             <tr class="total"><td>BALANCE DUE</td><td class="right">{{ $money($sale->balance_due) }}</td></tr>
             @if ($sale->due_date)<tr><td>Due by</td><td class="right">{{ $sale->due_date->format('d/m/Y') }}</td></tr>@endif
         @endif
-        <tr><td>Items</td><td class="right">{{ $qty($sale->items->sum(fn ($i) => strtolower((string) $i->product_unit) === 'kg' ? 1 : $i->quantity)) }}</td></tr>
+        <tr><td>Items</td><td class="right">{{ $qty($sale->items->sum(fn ($i) => $i->isWeighed() ? 1 : $i->quantity)) }}</td></tr>
     </table>
 
     @if ($sale->status === 'voided')
@@ -118,6 +143,7 @@
 
     <div class="rule"></div>
     <div class="center">{{ $shop['receipt_footer'] }}</div>
-    <div class="center">soipos 2026</div>
+    @include('pdf.partials.barcode', ['number' => $sale->receipt_no])
+    <div class="center muted" style="margin-top: 4px">soipos 2026</div>
 </body>
 </html>

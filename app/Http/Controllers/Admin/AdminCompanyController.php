@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Store;
+use App\Models\SubscriptionInvoice;
+use App\Models\User;
+use App\Services\BillingService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Master admin: every customer company, its stores, users and subscription. */
+class AdminCompanyController extends Controller
+{
+    public function __construct(private BillingService $billing) {}
+
+    public function index(): Response
+    {
+        $outstanding = SubscriptionInvoice::where('status', 'unpaid')->selectRaw('company_id, SUM(amount) as t')->groupBy('company_id')->pluck('t', 'company_id');
+        $proofs = SubscriptionInvoice::where('status', 'unpaid')->whereNotNull('proof_path')->selectRaw('company_id, COUNT(*) as n')->groupBy('company_id')->pluck('n', 'company_id');
+
+        $companies = Company::with('owner:id,name,email')
+            ->withCount(['stores', 'stores as open_stores_count' => fn ($q) => $q->where('is_active', true), 'users'])
+            ->orderBy('name')->get()
+            ->map(fn (Company $c) => $c->only(['id', 'name', 'is_free', 'is_suspended', 'stores_count', 'open_stores_count', 'users_count', 'created_at']) + [
+                'owner' => $c->owner?->only(['name', 'email']),
+                'subscription' => $c->subscriptionSummary(),
+                'outstanding' => round((float) ($outstanding[$c->id] ?? 0), 2),
+                'proofs_waiting' => (int) ($proofs[$c->id] ?? 0),
+            ]);
+
+        $paying = $companies->filter(fn ($c) => in_array($c['subscription']['status'], ['active', 'past_due'], true));
+
+        return Inertia::render('Admin/Companies', [
+            'companies' => $companies->values(),
+            'totals' => [
+                'companies' => $companies->count(),
+                'paying' => $paying->count(),
+                'trial' => $companies->where('subscription.status', 'trial')->count(),
+                'free' => $companies->where('subscription.status', 'free')->count(),
+                'expired' => $companies->whereIn('subscription.status', ['expired', 'suspended'])->count(),
+                'mrr' => round($paying->sum('subscription.monthly_price'), 2),
+                'outstanding' => round($companies->sum('outstanding'), 2),
+                'proofs_waiting' => $companies->sum('proofs_waiting'),
+            ],
+            'currency' => config('billing.currency'),
+        ]);
+    }
+
+    public function show(Company $company): Response
+    {
+        $count = fn (string $table, ?callable $where = null) => DB::table($table)
+            ->whereIn('store_id', $company->stores()->pluck('id'))->when($where, $where)
+            ->selectRaw('store_id, COUNT(*) as n')->groupBy('store_id')->pluck('n', 'store_id');
+        $sales = $count('sales', fn ($q) => $q->where('status', '!=', 'voided'));
+        $revenue = DB::table('sales')->whereIn('store_id', $company->stores()->pluck('id'))->where('status', '!=', 'voided')
+            ->selectRaw('store_id, SUM(total) as t')->groupBy('store_id')->pluck('t', 'store_id');
+
+        return Inertia::render('Admin/Company', [
+            'company' => $company->only(['id', 'name', 'owner_id', 'is_free', 'is_suspended', 'suspended_reason', 'admin_notes', 'created_at']) + [
+                'trial_ends_at' => $company->trial_ends_at?->toDateString(),
+                'paid_until' => $company->paid_until?->toDateString(),
+                'owner' => $company->owner?->only(['id', 'name', 'email']),
+            ],
+            'subscription' => $company->subscriptionSummary(),
+            'monthlyLines' => $company->monthlyLines(),
+            'stores' => $company->stores()->withCount('users')->orderBy('name')->get()
+                ->map(fn (Store $s) => $s->only(['id', 'name', 'code', 'short_code', 'is_active', 'users_count']) + [
+                    'sales_count' => (int) ($sales[$s->id] ?? 0),
+                    'revenue' => round((float) ($revenue[$s->id] ?? 0), 2),
+                ]),
+            'users' => $company->users()->orderBy('name')->get()
+                ->map(fn (User $u) => $u->only(['id', 'name', 'email', 'role', 'is_active']) + ['google_linked' => (bool) $u->google_id]),
+            'productsCount' => DB::table('products')->where('company_id', $company->id)->count(),
+            'invoices' => $company->invoices()->latest('created_at')->get()->map->toBillingArray(),
+            'currency' => config('billing.currency'),
+        ]);
+    }
+
+    /** Free / suspended switches, trial and paid-until dates, notes. */
+    public function update(Request $request, Company $company): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'is_free' => ['boolean'],
+            'is_suspended' => ['boolean'],
+            'suspended_reason' => ['nullable', 'string', 'max:255'],
+            'trial_ends_at' => ['nullable', 'date'],
+            'paid_until' => ['nullable', 'date'],
+            'admin_notes' => ['nullable', 'string', 'max:5000'],
+            'owner_id' => ['nullable', Rule::exists('users', 'id')->where('company_id', $company->id)],
+        ]);
+
+        $company->update([
+            ...$data,
+            'trial_ends_at' => ($data['trial_ends_at'] ?? null) ? \Illuminate\Support\Carbon::parse($data['trial_ends_at'])->endOfDay() : null,
+            'suspended_reason' => ($data['is_suspended'] ?? false) ? ($data['suspended_reason'] ?? null) : null,
+        ]);
+        if ($company->owner_id) {
+            User::whereKey($company->owner_id)->update(['role' => 'owner']);
+        }
+
+        return back()->with(['type' => 'success', 'message' => "{$company->name} saved. Status: {$company->fresh()->billingStatus()}."]);
+    }
+
+    /** Add a store for the company without charging for this month (included from the next bill). */
+    public function storeStore(Request $request, Company $company): RedirectResponse
+    {
+        $request->merge(['short_code' => strtoupper(trim((string) $request->input('short_code')))]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'short_code' => ['nullable', 'string', 'regex:'.Store::SHORT_CODE_PATTERN, Rule::unique('stores', 'short_code')],
+        ], ['short_code.regex' => 'Short code must be 2–6 capital letters or numbers, starting with a letter (e.g. KTN).']);
+
+        $store = DB::transaction(function () use ($company, $data) {
+            $store = $this->billing->createStore($company, $data['name'], $data['short_code'] ?: null);
+            $this->billing->refreshUpcomingRenewal($company);
+
+            return $store;
+        });
+
+        return back()->with(['type' => 'success', 'message' => "Store \"{$store->name}\" added to {$company->name} (not charged this month)."]);
+    }
+}

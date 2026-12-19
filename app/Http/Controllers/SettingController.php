@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
+use App\Support\Logo;
+use Illuminate\Support\Arr;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -14,7 +16,8 @@ class SettingController extends Controller
     public function edit()
     {
         return Inertia::render('Configuration/SystemConfigurationIndex', [
-            'settings' => Setting::store(),
+            'settings' => Arr::except($settings = Setting::store(), 'logo'),
+            'logo' => Logo::url($settings['logo']),
         ]);
     }
 

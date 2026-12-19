@@ -3,13 +3,7 @@ import { Head } from '@inertiajs/react';
 
 export default function Dashboard() {
     return (
-        <AuthenticatedLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-white">
-                    Dashboard
-                </h2>
-            }
-        >
+        <AuthenticatedLayout title="Dashboard">
             <Head title="Dashboard" />
 
             <div className="py-12">
