@@ -18,7 +18,7 @@
             src: url("{{ resource_path('font/Inter-Bold.ttf') }}") format("truetype");
             font-weight: 700;
         }
-        @page { margin: 10px 12px; }
+        @page { margin: {{ match ($paper ?? null) { 80 => '10px 4.2mm', 58 => '10px 5.2mm', default => '10px 12px' } }}; }
         body { color: #000; font-family: "Inter", sans-serif; font-size: 8px; line-height: 1.35; margin: 0; }
         .center { text-align: center; }
         .right { text-align: right; }
@@ -31,6 +31,12 @@
         .item-name { padding-top: 3px; }
         .total td { font-size: 11px; font-weight: bold; padding-top: 3px; }
         .void { border: 1.5px solid #000; font-size: 12px; font-weight: bold; margin: 6px 0; padding: 3px; text-align: center; }
+        @if ($paper ?? null)
+            /* Straight on a receipt printer: large enough for thermal paper. */
+            body { font-size: 10px; line-height: 1.2; }
+            .shop, .total td { font-size: 14px; }
+            .muted { color: #000; }
+        @endif
     </style>
 </head>
 <body>
@@ -143,7 +149,7 @@
 
     <div class="rule"></div>
     <div class="center">{{ $shop['receipt_footer'] }}</div>
-    @include('pdf.partials.barcode', ['number' => $sale->receipt_no])
+    @include('pdf.partials.barcode', ['number' => $sale->receipt_no, 'max' => ($paper ?? null) === 58 ? 47 : null])
     <div class="center muted" style="margin-top: 4px">soipos 2026</div>
 </body>
 </html>

@@ -82,7 +82,7 @@ export default function Home({ stats }) {
                     </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
                     {sections(stats, company?.is_owner).map((item) => <SectionCard key={item.route} item={item} />)}
                 </div>
             </div>
@@ -97,8 +97,8 @@ function SectionCard({ item }) {
         <Link
             href={route(item.route)}
             className={cn(
-                'group flex min-w-0 flex-col gap-3 rounded-xl border p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md active:translate-y-0',
-                item.primary ? 'border-primary bg-primary text-primary-foreground sm:col-span-2 lg:col-span-1' : 'bg-card text-card-foreground hover:border-foreground/30',
+                'group flex min-w-0 flex-col gap-3 rounded-xl border p-4 shadow-sm transition-all md:p-5 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0',
+                item.primary ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-card-foreground hover:border-foreground/30',
             )}
         >
             <div className="flex items-start justify-between gap-3">
@@ -108,13 +108,13 @@ function SectionCard({ item }) {
                 <ArrowRight className={cn('h-4 w-4 transition-transform group-hover:translate-x-0.5', item.primary ? 'text-primary-foreground/70' : 'text-muted-foreground')} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-                <p className="text-lg font-semibold">{item.title}</p>
+                <p className="font-semibold leading-snug md:text-lg">{item.title}</p>
                 <p className={cn('text-sm', item.primary ? 'text-primary-foreground/85' : 'text-muted-foreground')}>{item.description}</p>
             </div>
             {item.stat && (
-                <p className={cn('mt-auto flex items-center gap-2 border-t pt-3 text-sm font-medium tabular-nums', item.primary && 'border-primary-foreground/20')}>
-                    {item.alert && <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" aria-hidden="true" />}
-                    <span className="truncate">{item.stat}</span>
+                <p className={cn('mt-auto flex items-start gap-2 border-t pt-3 text-xs font-medium tabular-nums md:text-sm', item.primary && 'border-primary-foreground/20')}>
+                    {item.alert && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-destructive md:mt-1.5" aria-hidden="true" />}
+                    <span className="min-w-0">{item.stat}</span>
                 </p>
             )}
         </Link>

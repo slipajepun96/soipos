@@ -623,6 +623,9 @@ class SaasTest extends TestCase
 
         $this->get(route('sales.receipt', $sale['id']))->assertOk();
         $this->get(route('sales.receipt.a4', $sale['id']))->assertOk();
+        foreach (['58', '80', 'x'] as $paper) {
+            $this->get(route('sales.receipt', [$sale['id'], 'paper' => $paper]))->assertOk()->assertHeader('content-type', 'application/pdf'); // Bluetooth printers
+        }
         $this->get(route('sales.invoice', $sale['id']))->assertOk();
     }
 

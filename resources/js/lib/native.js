@@ -4,6 +4,7 @@ import axios from 'axios';
 import { router } from '@inertiajs/react';
 import { toast } from 'sonner';
 import { confirmDialog } from '@/Components/ui/confirm-dialog';
+import { leavePage } from '@/lib/loading';
 import { appUrl, endSession, hasAppPos, queuedFiles, readFile, writeFile } from '@/lib/appPos';
 
 /** Running inside the iPhone / Android app (not a browser or home-screen shortcut). */
@@ -89,12 +90,13 @@ async function signInAppPos({ auth, store }) {
 const usesAppPos = ({ auth, store }) => Boolean(store && auth?.user && !auth.user.is_master_admin);
 
 async function openAppPos(props, search = '') {
-    const loading = toast.loading('Opening the POS…');
+    const stop = leavePage();
     try {
         await signInAppPos(props);
         window.location.href = appUrl(`index.html?pos${search.replace(/^\?/, '&')}`);
     } catch (error) {
-        toast.error('Could not open the POS', { id: loading, description: error.response?.data?.message ?? 'Check your internet connection and try again.' });
+        stop();
+        toast.error('Could not open the POS', { description: error.response?.data?.message ?? 'Check your internet connection and try again.' });
     }
 }
 
@@ -122,7 +124,7 @@ export function connectAppPos(initialPage) {
         }
         if (component === 'Auth/Login') {
             // The app has its own login screen; a phone still signed in there comes straight back (pos-app/signIn.js).
-            document.body.style.visibility = 'hidden'; // not for a moment the website's own form
+            document.body.classList.add('is-leaving'); // the loading logo, not for a moment the website's own form
             window.location.replace(appUrl(`index.html?website=${encodeURIComponent(props.intended ?? '')}`));
         } else if (!usesAppPos(props)) {
             // nothing to hand over

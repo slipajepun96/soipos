@@ -1,15 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { format } from 'date-fns';
-import { CloudOff, Loader2, Printer, RefreshCw } from 'lucide-react';
+import { CloudOff, Loader2, Printer, RefreshCw, ScanFace } from 'lucide-react';
 import { toast } from 'sonner';
 import { attachProofToNewSale } from '@/Components/sales/PaymentProof';
 import { Button } from '@/Components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { formatMoney, isWeighed, productLabel } from '@/lib/format';
+import { withLoading } from '@/lib/loading';
 import { openBlob } from '@/lib/native';
 import { errorMessage } from '@/lib/notifications';
 import { quote } from '@/lib/tax';
+import { biometricStatus, offerBiometric, removeBiometric, unlockWithBiometric } from './biometric';
+import { getPrinter, printFile, printerError } from './printer';
 import { receiptImage } from './receipt';
 import { API, route } from './routes';
 import { TIMEOUT, forgetSale, get, isStale, isUnreachable, keepSale, lockPos, notOurAnswer, scanSeller, sync, toDataUrl, usePosStore } from './store';
@@ -151,9 +154,58 @@ export async function unlock(code, { onFinish } = {}) {
     if (known) toast.success(`Sales are now recorded under ${get().seller.name}.`);
     else toast.error('This is not the code of anyone in this store.', { description: get().online ? undefined : 'A card printed since the last connection works after you are back online.' });
     onFinish?.();
+    if (known) offerBiometric(setUpBiometric);
+    setUpBiometric = false;
 }
 
 export const lock = () => { lockPos(); };
+
+let setUpBiometric = false; // turn it on after the next scan
+
+/** Face ID / Touch ID on the lock screen, for the account signed in on this iPhone or iPad. */
+export function BiometricUnlock() {
+    const { data } = usePosStore();
+    const [status, setStatus] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [setup, setSetup] = useState(false);
+    const check = () => biometricStatus().then(setStatus);
+
+    useEffect(() => {
+        setUpBiometric = false;
+        check();
+        const onShow = () => { if (!document.hidden) check(); }; // may have changed in the phone's settings
+        document.addEventListener('visibilitychange', onShow);
+        return () => document.removeEventListener('visibilitychange', onShow);
+    }, []);
+
+    if (!status?.available) return null;
+
+    const open = async () => {
+        setBusy(true);
+        if (!(await unlockWithBiometric(status.name))) {
+            setBusy(false);
+            check();
+        }
+    };
+    const link = 'font-medium text-foreground underline underline-offset-4';
+
+    return (
+        <div className="space-y-3 text-sm text-muted-foreground">
+            {status.enrolled ? (
+                <>
+                    <Button type="button" className="h-12 w-full text-base" disabled={busy} onClick={open}>
+                        {busy ? <Loader2 className="animate-spin" /> : <ScanFace />}Open with {status.name}
+                    </Button>
+                    <p>Sells as {data.user.name}. <button type="button" className={link} onClick={async () => { await removeBiometric(); check(); }}>Turn off {status.name}</button></p>
+                </>
+            ) : setup ? (
+                <p role="status">Scan the card of {data.user.name} once to turn on {status.name}.</p>
+            ) : (
+                <button type="button" className={link} onClick={() => { setUpBiometric = true; setSetup(true); }}>Set up {status.name}</button>
+            )}
+        </div>
+    );
+}
 
 export async function voidSale(sale, { reason, code }, { onSuccess, onError, onFinish }) {
     try {
@@ -169,15 +221,34 @@ export async function voidSale(sale, { reason, code }, { onSuccess, onError, onF
     }
 }
 
+const receiptFile = async (sale, paper) => {
+    if (sale.offline) return receiptImage(sale, get().data.shop, paper);
+    const { data } = await axios.get(route('sales.receipt', sale.id), { params: { paper }, responseType: 'blob', timeout: TIMEOUT * 3 });
+    return data;
+};
+
 /** Opens in the phone's viewer, which prints and shares. */
+const viewReceipt = async (sale) => openBlob(await receiptFile(sale), `${sale.receipt_no}.${sale.offline ? 'png' : 'pdf'}`);
+
+/** Straight to the Bluetooth printer when one is set up, otherwise the phone's viewer. */
 export async function printReceipt(sale) {
-    if (sale.offline) {
-        await openBlob(await receiptImage(sale, get().data.shop), `${sale.receipt_no}.png`);
-        return;
+    const printer = getPrinter();
+    if (!printer) return viewReceipt(sale);
+    const file = await receiptFile(sale, printer.paper);
+    try {
+        await printFile(file, printer);
+        toast.success(`${sale.receipt_no} sent to the printer`);
+    } catch (error) {
+        toast.error('Not printed', {
+            description: `The sale is saved. ${printerError(error)}`,
+            duration: 10000,
+            action: { label: 'Open', onClick: () => viewReceipt(sale).catch((e) => toast.error('Could not open the receipt', { description: errorMessage(e) })) },
+        });
     }
-    const { data } = await axios.get(route('sales.receipt', sale.id), { responseType: 'blob', timeout: TIMEOUT * 3 });
-    await openBlob(data, `${sale.receipt_no}.pdf`);
+    return undefined;
 }
+
+export { PrinterChoice } from './PrinterSetup';
 
 const sales = (n) => `${n} sale${n === 1 ? '' : 's'}`;
 
@@ -218,7 +289,7 @@ export function PosStatus() {
                                 </div>
                                 <span className="font-semibold tabular-nums">RM {formatMoney(sale.total)}</span>
                                 <Button variant="ghost" size="icon" aria-label={`Print ${sale.receipt_no}`}
-                                    onClick={() => printReceipt(sale).catch((e) => toast.error('Not printed', { description: errorMessage(e) }))}><Printer /></Button>
+                                    onClick={() => withLoading(printReceipt(sale)).catch((e) => toast.error('Not printed', { description: errorMessage(e) }))}><Printer /></Button>
                             </li>
                         ))}
                     </ul>

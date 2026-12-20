@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Eye, FileDown } from 'lucide-react';
+import { Eye, FileDown, Loader2 } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import { Badge } from '@/Components/ui/badge';
 import {
@@ -117,7 +117,7 @@ export default function DocumentDialog({ doc, trigger }) {
                         <TableBody>
                             {loading && (
                                 <TableRow>
-                                    <TableCell colSpan={colCount} className="py-8 text-center text-muted-foreground">Loading…</TableCell>
+                                    <TableCell colSpan={colCount} className="py-8 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" aria-label="Loading" /></TableCell>
                                 </TableRow>
                             )}
                             {!loading && error && (

@@ -1,28 +1,44 @@
 import { format } from 'date-fns';
 import { formatKg, formatMoney, formatQty } from '@/lib/format';
 import { percent, taxRows } from '@/lib/tax';
+import { DOTS } from './escpos';
 
 /**
  * Receipt of a sale the server does not have yet, drawn on the phone as a picture. Laid out like
  * resources/views/pdf/receipt.blade.php; it carries the temporary number instead of a barcode.
  */
-const WIDTH = 576; // 80 mm at 203 dpi, as receipt printers print
-const MARGIN = 24;
 const FONT = '"Inter Variable", system-ui, sans-serif';
 
-export async function receiptImage(sale, shop) {
+export const receiptImage = (sale, shop, paper) => picture(paper, (pen) => drawReceipt(pen, sale, shop));
+
+/** To see whether a printer works, and has the right paper width. */
+export const testPage = ({ name, paper }) => picture(paper, ({ text, row, rule }) => {
+    text('SoiPOS', { align: 'center', size: 30, bold: true });
+    text('Test print', { align: 'center' });
+    rule();
+    row('Printer', name);
+    row('Paper', `${paper} mm`);
+    row('Date', format(new Date(), 'dd/MM/yyyy HH:mm'));
+    rule();
+    row('LEFT EDGE', 'RIGHT EDGE', { bold: true });
+    text('If both edges are complete, the paper width is right.', { align: 'center' });
+});
+
+async function picture(paper, content) {
+    const width = DOTS[paper ?? 80];
     await Promise.all(['400 22px', '700 22px'].map((f) => document.fonts.load(`${f} ${FONT}`)));
     const canvas = document.createElement('canvas');
-    canvas.width = WIDTH;
-    canvas.height = draw(canvas.getContext('2d'), sale, shop); // measure first
+    canvas.width = width;
+    canvas.height = draw(canvas.getContext('2d'), width, content); // measure first
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    draw(ctx, sale, shop);
+    draw(ctx, width, content);
     return new Promise((resolve, reject) => { canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The receipt could not be made.'))), 'image/png'); });
 }
 
-function draw(ctx, sale, shop) {
+function draw(ctx, WIDTH, content) {
+    const MARGIN = WIDTH / 24;
     const right = WIDTH - MARGIN;
     let y = MARGIN;
     const font = (size, bold) => { ctx.font = `${bold ? 700 : 400} ${size}px ${FONT}`; };
@@ -63,6 +79,11 @@ function draw(ctx, sale, shop) {
         ctx.stroke();
         y += 6;
     };
+    content({ text, row, rule });
+    return Math.ceil(y + MARGIN + 10);
+}
+
+function drawReceipt({ text, row, rule }, sale, shop) {
     const muted = { color: '#444' };
     const center = { align: 'center' };
 
@@ -98,5 +119,4 @@ function draw(ctx, sale, shop) {
     if (sale.payment_reference) row('Ref', sale.payment_reference);
     rule();
     text(shop.receipt_footer, center);
-    return Math.ceil(y + MARGIN + 10);
 }

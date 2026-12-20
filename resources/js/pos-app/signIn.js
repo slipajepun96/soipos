@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { toast } from 'sonner';
 import { deleteFile, writeFile } from '@/lib/appPos';
+import { leavePage } from '@/lib/loading';
 import { errorMessage } from '@/lib/notifications';
 import { API, POS_PAGE, SERVER } from './routes';
 import { TIMEOUT, get, set } from './store';
@@ -26,7 +27,7 @@ export async function logIn({ email, password, store_id: storeId = null }) {
             return {};
         }
         await writeFile('session.json', { token: data.token, user: data.user, store_id: data.store_id });
-        if (data.user.role === 'cashier') window.location.replace(POS_PAGE);
+        if (data.user.role === 'cashier') { leavePage(); window.location.replace(POS_PAGE); }
         else enterWebsite(data.ticket);
         return {};
     } catch (error) {
@@ -54,6 +55,7 @@ function enterWebsite(ticket, to = '') {
         form.append(input);
     });
     document.body.append(form);
+    leavePage();
     form.submit();
 }
 

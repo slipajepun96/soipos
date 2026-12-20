@@ -100,9 +100,14 @@ class SaleController extends Controller
         return response()->json(['sale' => $sale->load('items', 'payments', 'versions')]);
     }
 
-    /** 80mm thermal receipt, shown inline so the browser can print it. */
-    public function receipt(Sale $sale)
+    /**
+     * 80mm thermal receipt, shown inline so the browser can print it. The phone app asks for
+     * ?paper=80 or 58 (mm), which keeps to the part of the paper a receipt printer can reach.
+     */
+    public function receipt(Request $request, Sale $sale)
     {
+        $paper = in_array($request->query('paper'), ['58', '80'], true) ? (int) $request->query('paper') : null;
+        $narrow = $paper === 58;
         $sale->load('items', 'payments');
         $shop = Setting::store();
         $height = 300 + Barcode::PRINT_HEIGHT + Logo::receiptSpace($shop['logo'])
@@ -117,10 +122,12 @@ class SaleController extends Controller
             + ($shop['email'] ? 12 : 0)
             + substr_count((string) $shop['address'], "\n") * 12
             + ($sale->status === 'voided' ? 70 : 0)
-            + ($sale->notes ? 30 : 0);
+            + ($sale->notes ? 30 : 0)
+            + ($narrow ? 80 + $sale->items->count() * 14 : 0); // more lines wrap
+        $height *= $paper ? 1.25 : 1; // larger letters
 
-        return Pdf::loadView('pdf.receipt', ['sale' => $sale, 'shop' => $shop])
-            ->setPaper([0, 0, 226.77, $height]) // 80mm wide, in points
+        return Pdf::loadView('pdf.receipt', ['sale' => $sale, 'shop' => $shop, 'paper' => $paper])
+            ->setPaper([0, 0, $narrow ? 164.41 : 226.77, $height]) // 58 or 80 mm wide, in points
             ->stream("{$sale->receipt_no}.pdf");
     }
 

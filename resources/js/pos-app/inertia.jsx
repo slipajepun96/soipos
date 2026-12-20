@@ -1,5 +1,6 @@
 import { forwardRef, useState } from 'react';
 import { toast } from 'sonner';
+import { leavePage } from '@/lib/loading';
 import { SERVER } from './routes';
 import { chooseStore, logIn } from './signIn';
 import { get, signOut, sync, usePosStore } from './store';
@@ -25,8 +26,10 @@ async function logOut() {
         window.location.reload();
         return;
     }
+    const stop = leavePage();
     await sync();
     if (!get().online) {
+        stop();
         toast.error('You need a connection to log out', { description: 'To stop others from selling, lock the POS instead.' });
         return;
     }
@@ -36,7 +39,7 @@ async function logOut() {
 
 export const Link = forwardRef(({ href, method, as, preserveScroll, preserveState, onClick, ...props }, ref) => (method
     ? <button ref={ref} type="button" {...props} onClick={(e) => { onClick?.(e); logOut(); }} />
-    : <a ref={ref} href={href} {...props} onClick={onClick} />));
+    : <a ref={ref} href={href} {...props} onClick={(e) => { onClick?.(e); if (!e.defaultPrevented) leavePage(); }} />));
 Link.displayName = 'Link';
 
 export const router = {

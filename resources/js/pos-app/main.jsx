@@ -1,15 +1,17 @@
 import '@fontsource-variable/inter';
 import '@ionic/react/css/core.css';
 import '../../css/app.css';
+import loading from '../../loading.html?raw';
 
 import { createRoot } from 'react-dom/client';
 import { useMemo } from 'react';
 import { IonApp, setupIonicReact } from '@ionic/react';
-import { CloudOff, Loader2, ShieldAlert } from 'lucide-react';
+import { CloudOff, ShieldAlert } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import { ConfirmDialogHost } from '@/Components/ui/confirm-dialog';
 import { Toaster } from '@/Components/ui/sonner';
 import AppFrame from '@/Layouts/AppFrame';
+import { leavePage } from '@/lib/loading';
 import { setupNativeApp } from '@/lib/native';
 import ChooseStore from '@/Pages/Auth/ChooseStore';
 import Login from '@/Pages/Auth/Login';
@@ -31,7 +33,7 @@ setupNativeApp({ fileHeaders: (url) => (url.href.startsWith(API) ? { Authorizati
 
 const params = new URLSearchParams(window.location.search);
 const unreachable = window.location.pathname.endsWith('unreachable.html');
-const goTo = (path) => window.location.replace(SERVER + path);
+const goTo = (path) => { leavePage(); window.location.replace(SERVER + path); };
 
 function Message({ icon: Icon, title, text, children }) {
     return (
@@ -44,7 +46,8 @@ function Message({ icon: Icon, title, text, children }) {
     );
 }
 
-const Loading = () => <div className="flex h-[100dvh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading" /></div>;
+/** The loading logo of the page itself (resources/loading.html), while products are read the first time. */
+const Loading = () => <div dangerouslySetInnerHTML={{ __html: loading }} />;
 
 function SignIn() {
     const { storeChoice, queue } = usePosStore();

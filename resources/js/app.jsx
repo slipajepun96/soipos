@@ -3,18 +3,20 @@ import '@ionic/react/css/core.css';
 import '../css/app.css';
 import './bootstrap';
 
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { IonApp, setupIonicReact } from '@ionic/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { ConfirmDialogHost } from '@/Components/ui/confirm-dialog';
 import { Toaster } from '@/Components/ui/sonner';
 import AppFrame from '@/Layouts/AppFrame';
+import { showPageLoading } from '@/lib/loading';
 import { connectAppPos, setupNativeApp } from '@/lib/native';
 import { registerNotifications } from '@/lib/notifications';
 
 setupIonicReact();
 setupNativeApp();
+showPageLoading(router);
 
 // One shared function: the frame then stays mounted while pages change.
 const appFrame = (page) => <AppFrame>{page}</AppFrame>;

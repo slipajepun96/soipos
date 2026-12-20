@@ -4,7 +4,7 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { errorMessage } from '@/lib/notifications';
-import { PosStatus, checkout, lock, printReceipt as printSaleReceipt, refreshStock, unlock } from '@/lib/posBackend';
+import { PosStatus, PrinterChoice, checkout, lock, printReceipt as printSaleReceipt, refreshStock, unlock } from '@/lib/posBackend';
 import {
     ArrowLeft,
     Banknote,
@@ -19,6 +19,7 @@ import {
     History,
     PackageCheck,
     Landmark,
+    Loader2,
     LockKeyhole,
     Minus,
     Plus,
@@ -604,7 +605,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
                 </Button>
             </div>
             <Dialog open={mobileCartOpen} onOpenChange={setMobileCartOpen}>
-                <DialogContent hideClose className="flex h-[100dvh] max-w-full flex-col gap-0 rounded-none p-0 pb-[var(--ion-safe-area-bottom)] pt-[var(--ion-safe-area-top)] sm:h-[90vh] sm:max-w-lg sm:rounded-lg sm:p-0">
+                <DialogContent hideClose className="flex h-[92dvh] flex-col gap-0 p-0 max-sm:pb-[var(--ion-safe-area-bottom)] max-sm:pt-4 sm:h-[90vh]">
                     <DialogHeader className="sr-only">
                         <DialogTitle>Cart</DialogTitle>
                         <DialogDescription>Current sale</DialogDescription>
@@ -1136,7 +1137,7 @@ function CartPanel(props) {
             </div>
             <div className="shrink-0 px-4 pb-4">
                 <Button className="h-12 w-full text-base" onClick={charge} disabled={!canCharge}>
-                    {processing ? 'Processing…'
+                    {processing ? <><Loader2 className="animate-spin" />Processing…</>
                         : payLater ? `Issue invoice RM ${formatMoney(total)}` : `Charge RM ${formatMoney(total)}`}
                     <kbd className="ml-1 hidden rounded border border-primary-foreground/30 px-1 text-[10px] font-normal opacity-70 sm:inline">F9</kbd>
                 </Button>
@@ -1210,7 +1211,7 @@ function CompletedDialog({ sale, onNewSale }) {
                 </dl>
                 <div className={cn('grid gap-2', isInvoice ? 'grid-cols-3' : 'grid-cols-2')}>
                     <Button variant="outline" onClick={printReceipt} disabled={printing}>
-                        <Printer />
+                        {printing ? <Loader2 className="animate-spin" /> : <Printer />}
                         {isInvoice ? 'Receipt' : 'Cash sale'}
                     </Button>
                     {isInvoice && (
@@ -1226,6 +1227,7 @@ function CompletedDialog({ sale, onNewSale }) {
                         {isInvoice ? 'A4 receipt' : 'A4 cash sale'}
                     </a>
                 )}
+                <PrinterChoice />
             </DialogContent>
         </Dialog>
     );

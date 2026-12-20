@@ -33,3 +33,9 @@ export const printReceipt = (sale) => printPdf(route(sale.joint ? 'sales.joint.r
 
 /** Connection notice above the products (phone app only). */
 export const PosStatus = () => null;
+
+/** Face ID / Touch ID on the lock screen (iPhone and iPad app only). */
+export const BiometricUnlock = () => null;
+
+/** The Bluetooth receipt printer (phone app only). */
+export const PrinterChoice = () => null;

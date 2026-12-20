@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import axios from 'axios';
 import { format } from 'date-fns';
-import { Ban, FileText, Pencil, Printer, ReceiptText, Trash2 } from 'lucide-react';
+import { Ban, FileText, Loader2, Pencil, Printer, ReceiptText, Trash2 } from 'lucide-react';
 import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { Button } from '@/Components/ui/button';
 import { Input } from '@/Components/ui/input';
@@ -123,7 +123,7 @@ export default function SaleDetailDialog({ sale, paymentMethods = [], onClose, o
                         <TableBody>
                             {!detail && (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">Loading…</TableCell>
+                                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" aria-label="Loading" /></TableCell>
                                 </TableRow>
                             )}
                             {detail?.items.map((item) => (

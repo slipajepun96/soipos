@@ -212,10 +212,15 @@ export async function scanSeller(code) {
         set({ sellerError: 'This is not the code of anyone in this store.' });
         return false;
     }
+    await setSeller(seller);
+    return true;
+}
+
+/** The POS is now open under this person's name. */
+export async function setSeller(seller) {
     set({ seller, sellerError: '' });
     applyHeaders();
     await writeFile('seller.json', seller);
-    return true;
 }
 
 export async function lockPos() {

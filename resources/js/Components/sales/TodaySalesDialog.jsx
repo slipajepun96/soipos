@@ -8,8 +8,9 @@ import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { formatMoney } from '@/lib/format';
+import { withLoading } from '@/lib/loading';
 import { errorMessage } from '@/lib/notifications';
-import { printReceipt } from '@/lib/posBackend';
+import { PrinterChoice, printReceipt } from '@/lib/posBackend';
 import { cn } from '@/lib/utils';
 
 /** Cashier's view of today's sales on the POS: reprint a receipt, or ask to void. */
@@ -24,7 +25,7 @@ export default function TodaySalesDialog({ open, onOpenChange }) {
     }, []);
     useEffect(() => { if (open) { setSales(null); load(); } }, [open, load]);
 
-    const print = (sale) => printReceipt(sale)
+    const print = (sale) => withLoading(printReceipt(sale))
         .catch((e) => toast.error('Not printed', { description: e.response ? 'The document could not be loaded.' : errorMessage(e) }));
 
     return (
@@ -61,6 +62,7 @@ export default function TodaySalesDialog({ open, onOpenChange }) {
                         })}
                     </ul>
                 )}
+                <PrinterChoice className="shrink-0" />
                 <VoidSaleDialog sale={voiding} onClose={() => setVoiding(null)} onVoided={load} />
             </DialogContent>
         </Dialog>

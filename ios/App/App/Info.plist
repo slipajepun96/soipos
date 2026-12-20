@@ -24,8 +24,12 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>SoiPOS uses Bluetooth to print cash sales on your receipt printer.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>SoiPOS uses the camera to scan product barcodes and member codes, and to photograph payment slips.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>SoiPOS uses Face ID to open the POS under your name, instead of scanning your card.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>SoiPOS lets you choose product pictures and payment slips from your photos.</string>
 	<key>UIApplicationSceneManifest</key>

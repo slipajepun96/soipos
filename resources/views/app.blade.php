@@ -23,5 +23,6 @@
     </head>
     <body class="font-sans antialiased">
         @inertia
+        {!! file_get_contents(resource_path('loading.html')) !!}
     </body>
 </html>

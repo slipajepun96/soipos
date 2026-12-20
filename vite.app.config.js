@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serverUrl } from './native/server-url.js';
 
@@ -26,5 +27,8 @@ export default defineConfig({
         emptyOutDir: true,
         rollupOptions: { input: [path('native/app/index.html'), path('native/app/unreachable.html')] },
     },
-    plugins: [react()],
+    plugins: [
+        react(),
+        { name: 'loading-logo', transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<!--loading-->', () => readFileSync(path('resources/loading.html'), 'utf8')) } },
+    ],
 });
