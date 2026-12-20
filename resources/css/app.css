@@ -106,6 +106,9 @@
    why Ionic's structure.css (it locks <body>) is not imported. */
 ion-app.ion-page { position: static; display: block; contain: none; }
 .app-frame { position: fixed; inset: 0; overflow: hidden; }
+/* Nothing scrolls behind the frame. Otherwise an iPhone can give the first swipe on a new screen to the
+   empty page behind it, and only the second one scrolls the list. */
+html:has(.app-frame), html:has(.app-frame) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 /* Phones held sideways: keep clear of the camera cutout. */
 body { padding-inline: var(--ion-safe-area-left) var(--ion-safe-area-right); }
 #app-main { left: var(--ion-safe-area-left); right: var(--ion-safe-area-right); }
@@ -113,6 +116,7 @@ body { padding-inline: var(--ion-safe-area-left) var(--ion-safe-area-right); }
 .app-menu, .app-menu::part(container), .app-menu::part(backdrop), #app-main { outline: none; }
 
 @media print {
+  html:has(.app-frame), html:has(.app-frame) body { height: auto; overflow: visible; }
   .app-frame, .app-frame .ion-page, .app-frame ion-content, .app-frame .ion-content-scroll-host {
     position: static; display: block; height: auto; overflow: visible; contain: none;
   }
