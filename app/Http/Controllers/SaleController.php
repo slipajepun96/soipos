@@ -31,7 +31,7 @@ class SaleController extends Controller
 
     public function checkout(Request $request): JsonResponse
     {
-        $validated = $request->validate(SaleService::rules(), [], SaleService::attributes());
+        $validated = $request->validate(SaleService::rules(fromTable: $request->filled('table_item_ids')), [], SaleService::attributes());
         unset($validated['sale_date']); // POS sales are always dated today
 
         return response()->json(['sale' => $this->sales->create($validated)], 201);

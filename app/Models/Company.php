@@ -11,8 +11,10 @@ use Illuminate\Support\Carbon;
 /**
  * A customer of the platform (tenant): owns stores, staff, the shared catalog and the subscription.
  *
+ * Plan: Essential is free (POS, products and inventory, one store); Business has everything.
+ *
  * Subscription status, worked out from the dates and unpaid bills:
- *  - free       master admin waived all charges
+ *  - free       on Essential, or master admin waived all charges
  *  - suspended  master admin locked the company
  *  - trial      inside the free trial
  *  - active     paid up
@@ -25,7 +27,17 @@ class Company extends Model
 
     public const OPERATING = ['free', 'trial', 'active', 'past_due'];
 
-    protected $fillable = ['name', 'owner_id', 'is_free', 'is_suspended', 'suspended_reason', 'trial_ends_at', 'paid_until', 'setup_completed_at', 'admin_notes', 'tax_settings', 'logo'];
+    public const PLANS = ['essential', 'business'];
+
+    /** Retail: mini market or shop. Restaurant: has tables with an open order until payment. */
+    public const BUSINESS_TYPES = ['retail', 'restaurant'];
+
+    /** Same as the column's default. */
+    protected $attributes = ['plan' => 'business'];
+
+    protected $fillable = ['name', 'business_type', 'plan', 'owner_id', 'is_free', 'is_suspended', 'suspended_reason', 'trial_ends_at', 'paid_until', 'setup_completed_at', 'admin_notes', 'tax_settings', 'logo', 'chip_enabled', 'chip_settings'];
+
+    protected $hidden = ['chip_settings'];
 
     protected $casts = [
         'is_free' => 'boolean',
@@ -34,6 +46,8 @@ class Company extends Model
         'paid_until' => 'date',
         'setup_completed_at' => 'datetime',
         'tax_settings' => 'array',
+        'chip_enabled' => 'boolean',
+        'chip_settings' => 'encrypted:array', // brand_id, secret_key, public_key, method: see App\Chip\ChipService
     ];
 
     public function stores(): HasMany
@@ -54,6 +68,28 @@ class Company extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(SubscriptionInvoice::class);
+    }
+
+    public function isBusiness(): bool
+    {
+        return $this->plan !== 'essential';
+    }
+
+    public function isRestaurant(): bool
+    {
+        return $this->business_type === 'restaurant';
+    }
+
+    /** Open stores the plan allows. Master admin may go over it. */
+    public function storeLimit(): int
+    {
+        return $this->isBusiness() ? max(1, (int) PlatformSetting::number('business_store_limit')) : 1;
+    }
+
+    /** Active products the plan allows, shared by all stores. Null = no limit. */
+    public function productLimit(): ?int
+    {
+        return $this->isBusiness() ? null : max(1, (int) PlatformSetting::number('essential_product_limit'));
     }
 
     /** When the trial or the paid period runs out (end of that moment). */
@@ -89,6 +125,9 @@ class Company extends Model
         if ($this->is_suspended) {
             return 'suspended';
         }
+        if (! $this->isBusiness()) {
+            return 'free';
+        }
 
         $grace = (int) PlatformSetting::number('grace_days');
         $covered = $this->coveredUntil();
@@ -123,20 +162,23 @@ class Company extends Model
     /** What the company pays per month right now. */
     public function monthlyPrice(?int $storeCount = null): float
     {
+        if (! $this->isBusiness()) {
+            return 0.0;
+        }
         $storeCount ??= $this->activeStoreCount();
 
         return round(PlatformSetting::number('base_price')
             + PlatformSetting::number('extra_store_price') * max(0, $storeCount - 1), 2);
     }
 
-    /** Lines of the monthly bill, e.g. base plan + 2 extra stores. */
+    /** Lines of the monthly Business bill (also for an Essential company about to upgrade). */
     public function monthlyLines(?int $storeCount = null): array
     {
         $storeCount ??= $this->activeStoreCount();
         $base = PlatformSetting::number('base_price');
         $extra = PlatformSetting::number('extra_store_price');
-        $lines = [['label' => 'Monthly subscription (includes 1 store)', 'quantity' => 1, 'unit_price' => $base, 'amount' => round($base, 2)]];
-        if ($storeCount > 1) {
+        $lines = [['label' => 'SoiPOS Business, monthly', 'quantity' => 1, 'unit_price' => $base, 'amount' => round($base, 2)]];
+        if ($storeCount > 1 && $extra > 0) {
             $lines[] = ['label' => 'Additional store', 'quantity' => $storeCount - 1, 'unit_price' => $extra, 'amount' => round($extra * ($storeCount - 1), 2)];
         }
 
@@ -151,6 +193,8 @@ class Company extends Model
         $outstanding = (float) $this->invoices()->where('status', 'unpaid')->sum('amount');
 
         return [
+            'plan' => $this->plan,
+            'store_limit' => $this->storeLimit(),
             'status' => $status,
             'covered_until' => $covered?->toDateString(),
             'days_left' => $covered && $covered->isFuture() ? (int) ceil(now()->diffInDays($covered)) : 0,

@@ -32,7 +32,7 @@ class CompanyController extends Controller
         return Inertia::render('Company/Manage', [
             'tab' => in_array($request->query('tab'), NativeApp::is($request) ? ['stores', 'staff', 'tax'] : ['stores', 'staff', 'tax', 'billing'], true) ? $request->query('tab') : 'stores',
             // Not "company": that would hide the shared prop the layout and tabs rely on.
-            'account' => $company->only(['id', 'name', 'owner_id']),
+            'account' => $company->only(['id', 'name', 'business_type', 'owner_id']),
             'subscription' => $company->subscriptionSummary(),
             'stores' => $company->stores()->withCount('users')->orderBy('name')->get(['id', 'name', 'code', 'short_code', 'is_active']),
             'staff' => $company->users()->with('stores:id')->orderBy('name')->get()
@@ -48,6 +48,9 @@ class CompanyController extends Controller
             'pricing' => [
                 'base_price' => PlatformSetting::number('base_price'),
                 'extra_store_price' => PlatformSetting::number('extra_store_price'),
+                'essential_product_limit' => (int) PlatformSetting::number('essential_product_limit'),
+                'business_store_limit' => (int) PlatformSetting::number('business_store_limit'),
+                'trial_days' => $company->coveredUntil() === null ? (int) PlatformSetting::number('trial_days') : 0, // trial still to come
                 'grace_days' => (int) PlatformSetting::number('grace_days'),
                 'currency' => config('billing.currency'),
             ],
@@ -57,10 +60,27 @@ class CompanyController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:255']], [], ['name' => 'company name']);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'business_type' => ['sometimes', 'required', Rule::in(Company::BUSINESS_TYPES)],
+        ], [], ['name' => 'company name']);
         $this->company($request)->update($data);
 
-        return back()->with(['type' => 'success', 'message' => 'Company name saved.']);
+        return back()->with(['type' => 'success', 'message' => 'Company details saved.']);
+    }
+
+    public function updatePlan(Request $request): RedirectResponse
+    {
+        abort_if(NativeApp::is($request), 403);
+        $data = $request->validate(['plan' => ['required', Rule::in(Company::PLANS)]]);
+        $company = $this->company($request);
+        $invoice = $this->billing->changePlan($company, $data['plan']);
+
+        return back()->with(['type' => 'success', 'message' => match (true) {
+            $invoice !== null => "Bill {$invoice->number} is ready. Business starts when it is paid.",
+            $company->isBusiness() => 'You are now on the Business plan.',
+            default => 'You are now on the Essential plan. It is free.',
+        }]);
     }
 
     public function updateTax(Request $request): RedirectResponse

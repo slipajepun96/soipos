@@ -38,7 +38,7 @@ function NavBar() {
                 <div className="flex items-center gap-6">
                     <Link href={route('dashboard')} className="text-foreground"><ApplicationLogo /></Link>
                     <div className="hidden items-center gap-1 xl:flex">
-                        {storeNav(user).map((item) => (
+                        {storeNav(props).map((item) => (
                             <Link
                                 key={item.route}
                                 href={route(item.route)}

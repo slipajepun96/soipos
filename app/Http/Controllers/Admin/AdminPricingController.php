@@ -28,6 +28,8 @@ class AdminPricingController extends Controller
         $data = $request->validate([
             'base_price' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'extra_store_price' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'essential_product_limit' => ['required', 'integer', 'min:1', 'max:100000'],
+            'business_store_limit' => ['required', 'integer', 'min:1', 'max:1000'],
             'trial_days' => ['required', 'integer', 'min:0', 'max:365'],
             'grace_days' => ['required', 'integer', 'min:0', 'max:90'],
             'renewal_notice_days' => ['required', 'integer', 'min:0', 'max:30'],
@@ -40,12 +42,18 @@ class AdminPricingController extends Controller
             'operator_address' => ['nullable', 'string', 'max:500'],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:50'],
+            'app_store_url' => ['nullable', 'url:https', 'starts_with:https://apps.apple.com/', 'max:500'],
+            'google_play_url' => ['nullable', 'url:https', 'starts_with:https://play.google.com/', 'max:500'],
         ], [], [
-            'base_price' => 'monthly price',
+            'base_price' => 'Business price',
+            'essential_product_limit' => 'product limit',
+            'business_store_limit' => 'store limit',
             'extra_store_price' => 'price per additional store',
             'operator_name' => 'business name',
             'operator_reg_no' => 'registration number',
             'contact_email' => 'contact email',
+            'app_store_url' => 'App Store link',
+            'google_play_url' => 'Google Play link',
         ]);
 
         PlatformSetting::setMany($data);

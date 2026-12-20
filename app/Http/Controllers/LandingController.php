@@ -24,6 +24,7 @@ class LandingController extends Controller
 
         return Inertia::render('Public/Landing', [
             'pricing' => $this->pricing(),
+            'apps' => ['apple' => PlatformSetting::get('app_store_url'), 'google' => PlatformSetting::get('google_play_url')],
             'operator' => PlatformSetting::operator(),
         ]);
     }
@@ -40,6 +41,8 @@ class LandingController extends Controller
         return [
             'base_price' => PlatformSetting::number('base_price'),
             'extra_store_price' => PlatformSetting::number('extra_store_price'),
+            'essential_product_limit' => (int) PlatformSetting::number('essential_product_limit'),
+            'business_store_limit' => (int) PlatformSetting::number('business_store_limit'),
             'trial_days' => (int) PlatformSetting::number('trial_days'),
             'currency' => config('billing.currency'),
         ];

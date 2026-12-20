@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Chip\ChipException;
+use App\Chip\ChipService;
 use App\Http\Controllers\Controller;
+use App\Models\ChipPayment;
 use App\Models\Company;
 use App\Models\Store;
 use App\Models\SubscriptionInvoice;
@@ -12,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,7 +32,7 @@ class AdminCompanyController extends Controller
         $companies = Company::with('owner:id,name,email')
             ->withCount(['stores', 'stores as open_stores_count' => fn ($q) => $q->where('is_active', true), 'users'])
             ->orderBy('name')->get()
-            ->map(fn (Company $c) => $c->only(['id', 'name', 'is_free', 'is_suspended', 'stores_count', 'open_stores_count', 'users_count', 'created_at']) + [
+            ->map(fn (Company $c) => $c->only(['id', 'name', 'plan', 'is_free', 'is_suspended', 'stores_count', 'open_stores_count', 'users_count', 'created_at']) + [
                 'owner' => $c->owner?->only(['name', 'email']),
                 'subscription' => $c->subscriptionSummary(),
                 'outstanding' => round((float) ($outstanding[$c->id] ?? 0), 2),
@@ -63,7 +67,7 @@ class AdminCompanyController extends Controller
             ->selectRaw('store_id, SUM(total) as t')->groupBy('store_id')->pluck('t', 'store_id');
 
         return Inertia::render('Admin/Company', [
-            'company' => $company->only(['id', 'name', 'owner_id', 'is_free', 'is_suspended', 'suspended_reason', 'admin_notes', 'created_at']) + [
+            'company' => $company->only(['id', 'name', 'plan', 'owner_id', 'is_free', 'is_suspended', 'suspended_reason', 'admin_notes', 'created_at']) + [
                 'trial_ends_at' => $company->trial_ends_at?->toDateString(),
                 'paid_until' => $company->paid_until?->toDateString(),
                 'owner' => $company->owner?->only(['id', 'name', 'email']),
@@ -77,6 +81,13 @@ class AdminCompanyController extends Controller
                 ]),
             'users' => $company->users()->orderBy('name')->get()
                 ->map(fn (User $u) => $u->only(['id', 'name', 'email', 'role', 'is_active']) + ['google_linked' => (bool) $u->google_id]),
+            'chip' => [
+                'enabled' => $company->chip_enabled,
+                'brand_id' => $company->chip_settings['brand_id'] ?? '',
+                'has_key' => ! empty($company->chip_settings['secret_key']), // the key itself never leaves the server
+                'payments' => ChipPayment::withoutGlobalScope('store')->whereIn('store_id', $company->stores()->pluck('id'))->latest()->limit(5)->get()
+                    ->map->only(['id', 'amount', 'status', 'is_test', 'sale_id', 'error', 'created_at']),
+            ],
             'productsCount' => DB::table('products')->where('company_id', $company->id)->count(),
             'invoices' => $company->invoices()->latest('created_at')->get()->map->toBillingArray(),
             'currency' => config('billing.currency'),
@@ -88,6 +99,7 @@ class AdminCompanyController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'plan' => ['required', Rule::in(Company::PLANS)],
             'is_free' => ['boolean'],
             'is_suspended' => ['boolean'],
             'suspended_reason' => ['nullable', 'string', 'max:255'],
@@ -102,11 +114,39 @@ class AdminCompanyController extends Controller
             'trial_ends_at' => ($data['trial_ends_at'] ?? null) ? \Illuminate\Support\Carbon::parse($data['trial_ends_at'])->endOfDay() : null,
             'suspended_reason' => ($data['is_suspended'] ?? false) ? ($data['suspended_reason'] ?? null) : null,
         ]);
+        if (! $company->isBusiness()) {
+            $this->billing->voidRenewals($company);
+        }
         if ($company->owner_id) {
             User::whereKey($company->owner_id)->update(['role' => 'owner']);
         }
 
         return back()->with(['type' => 'success', 'message' => "{$company->name} saved. Status: {$company->fresh()->billingStatus()}."]);
+    }
+
+    /** The merchant's own CHIP account, for a DuitNow QR per sale at the POS. Checked with CHIP before it is saved. */
+    public function updateChip(Request $request, Company $company, ChipService $chip): RedirectResponse
+    {
+        $saved = $company->chip_settings ?? [];
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'brand_id' => ['nullable', 'uuid', 'required_if:enabled,true'],
+            'secret_key' => ['nullable', 'string', 'max:500', Rule::requiredIf($request->boolean('enabled') && empty($saved['secret_key']))],
+        ], [], ['brand_id' => 'brand ID', 'secret_key' => 'secret key']);
+
+        if (! $data['enabled']) {
+            $company->update(['chip_enabled' => false]);
+
+            return back()->with(['type' => 'success', 'message' => "CHIP payments are off for {$company->name}."]);
+        }
+        try {
+            $settings = $chip->connect($data['brand_id'], trim($data['secret_key'] ?? '') ?: $saved['secret_key']);
+        } catch (ChipException $e) {
+            throw ValidationException::withMessages(['secret_key' => $e->getMessage()]);
+        }
+        $company->update(['chip_enabled' => true, 'chip_settings' => $settings]);
+
+        return back()->with(['type' => 'success', 'message' => "CHIP accepted the keys. {$company->name} can now take DuitNow QR at the POS."]);
     }
 
     /** Add a store for the company without charging for this month (included from the next bill). */

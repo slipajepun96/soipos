@@ -28,6 +28,11 @@ use App\Http\Controllers\Admin\AdminInvoiceController;
 use App\Http\Controllers\Admin\AdminPricingController;
 use App\Http\Controllers\Admin\AdminStoreController;
 use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\ChipPaymentController;
+use App\Http\Controllers\PublicTableController;
+use App\Http\Controllers\PosTableController;
+use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\DiningTableController;
 use App\Http\Controllers\Company\BillingProofController;
 use App\Http\Controllers\Company\CompanyController;
 use App\Http\Controllers\Company\CompanyStaffController;
@@ -52,6 +57,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', [AdminCompanyController::class, 'index'])->name('dashboard');
         Route::get('/companies/{company}', [AdminCompanyController::class, 'show'])->name('companies.show');
         Route::put('/companies/{company}', [AdminCompanyController::class, 'update'])->name('companies.update');
+        Route::put('/companies/{company}/chip', [AdminCompanyController::class, 'updateChip'])->name('companies.chip');
         Route::post('/companies/{company}/stores', [AdminCompanyController::class, 'storeStore'])->name('companies.stores.store');
         Route::post('/companies/{company}/invoices', [AdminInvoiceController::class, 'store'])->name('companies.invoices.store');
         Route::post('/companies/{company}/renew', [AdminInvoiceController::class, 'renew'])->name('companies.renew');
@@ -73,6 +79,13 @@ Route::get('/p/{token}', [PublicPreorderController::class, 'show'])->name('preor
 Route::post('/p/{token}', [PublicPreorderController::class, 'store'])->middleware('throttle:public-form')->name('preorder.submit');
 Route::get('/p/{token}/order/{order}', [PublicPreorderController::class, 'thanks'])->name('preorder.thanks');
 
+// Order page behind the QR code on a restaurant table (no login)
+Route::get('/t/{token}', [PublicTableController::class, 'show'])->name('table.show');
+Route::post('/t/{token}', [PublicTableController::class, 'store'])->middleware('throttle:table-order')->name('table.order');
+
+// Where CHIP's payment page ends; the POS itself asks CHIP whether it was paid.
+Route::get('/chip/done', fn (Request $request) => view('chip-done', ['failed' => $request->boolean('failed')]))->name('chip.done');
+
 // Subscription payment notifications from the online gateway (unused with manual payments).
 Route::post('/billing/webhook', fn (Request $request, PaymentGateway $gateway) => $gateway->handleWebhook($request))->name('billing.webhook');
 
@@ -80,6 +93,7 @@ Route::post('/billing/webhook', fn (Request $request, PaymentGateway $gateway) =
 Route::middleware(['auth', 'owner'])->prefix('company')->name('company.')->group(function () {
     Route::get('/', [CompanyController::class, 'show'])->name('show');
     Route::put('/', [CompanyController::class, 'update'])->name('update');
+    Route::put('/plan', [CompanyController::class, 'updatePlan'])->name('plan.update');
     Route::put('/tax', [CompanyController::class, 'updateTax'])->name('tax.update');
     Route::post('/logo', [CompanyController::class, 'uploadLogo'])->name('logo.store');
     Route::delete('/logo', [CompanyController::class, 'deleteLogo'])->name('logo.destroy');
@@ -95,7 +109,7 @@ Route::middleware(['auth', 'owner'])->prefix('company')->name('company.')->group
 Route::get('/billing/invoices/{invoice}/proof', [BillingProofController::class, 'show'])->middleware('auth')->name('billing.invoices.proof');
 
 // Store pages: signed in, working in one of the user's stores, and the company's subscription is active
-Route::middleware(['auth', 'store', 'subscribed', 'role.allowed'])->group(function () {
+Route::middleware(['auth', 'store', 'subscribed', 'role.allowed', 'plan.allows'])->group(function () {
 
     Route::get('/about', function () {return Inertia::render('About');})->name('about');
 
@@ -103,11 +117,25 @@ Route::middleware(['auth', 'store', 'subscribed', 'role.allowed'])->group(functi
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
+    //First question after sign-up: shop or restaurant?
+    Route::get('/welcome', [OnboardingController::class, 'show'])->name('onboarding.show');
+    Route::post('/welcome', [OnboardingController::class, 'store'])->name('onboarding.store');
+
     //Setup guide for new companies (opened right after sign-up)
     Route::get('/setup', [SetupController::class, 'show'])->name('setup.show');
     Route::post('/setup/category', [SetupController::class, 'storeCategory'])->name('setup.category');
     Route::post('/setup/product', [SetupController::class, 'storeProduct'])->name('setup.product');
     Route::post('/setup/complete', [SetupController::class, 'complete'])->name('setup.complete');
+
+    //Restaurant tables and their QR codes
+    Route::middleware('restaurant')->prefix('tables')->name('tables.')->group(function () {
+        Route::get('/', [DiningTableController::class, 'index'])->name('index');
+        Route::post('/', [DiningTableController::class, 'store'])->name('store');
+        Route::get('/qr-codes/pdf', [DiningTableController::class, 'qrCodes'])->name('qr');
+        Route::put('/{table}', [DiningTableController::class, 'update'])->name('update');
+        Route::post('/{table}/code', [DiningTableController::class, 'renewCode'])->name('code');
+        Route::delete('/{table}', [DiningTableController::class, 'destroy'])->name('destroy');
+    });
 
     //Settings
     Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
@@ -123,6 +151,15 @@ Route::middleware(['auth', 'store', 'subscribed', 'role.allowed'])->group(functi
     Route::middleware('pos.unlocked')->group(function () {
         Route::get('/pos', [SaleController::class, 'pos'])->name('sales.pos');
         Route::post('/pos/checkout', [SaleController::class, 'checkout'])->name('sales.checkout');
+        Route::middleware('restaurant')->group(function () {
+            Route::get('/pos/tables', [PosTableController::class, 'index'])->name('pos.tables.index');
+            Route::post('/pos/tables/{table}/order', [PosTableController::class, 'order'])->name('pos.tables.order');
+            Route::post('/pos/table-items/{item}/serve', [PosTableController::class, 'serve'])->name('pos.tables.serve');
+            Route::post('/pos/table-items/{item}/remove', [PosTableController::class, 'remove'])->name('pos.tables.remove');
+        });
+        Route::post('/pos/chip', [ChipPaymentController::class, 'store'])->name('pos.chip.store');
+        Route::get('/pos/chip/{payment}', [ChipPaymentController::class, 'show'])->name('pos.chip.show');
+        Route::post('/pos/chip/{payment}/cancel', [ChipPaymentController::class, 'cancel'])->name('pos.chip.cancel');
         Route::get('/pos/sales', [SaleController::class, 'posSales'])->name('pos.sales');
         Route::get('/pos/preorders', [PosPreorderController::class, 'search'])->name('pos.preorders.search');
         Route::get('/pos/preorders/{order}', [PosPreorderController::class, 'show'])->name('pos.preorders.show');

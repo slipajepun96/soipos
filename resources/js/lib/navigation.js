@@ -1,10 +1,12 @@
 import { menuController } from '@ionic/core/components';
-import { Boxes, CalendarDays, ClipboardList, FileText, House, Receipt, ShoppingCart } from 'lucide-react';
+import { Boxes, CalendarDays, ClipboardList, FileText, House, Receipt, ShoppingCart, UtensilsCrossed } from 'lucide-react';
+import { isBusiness, isRestaurant } from '@/lib/plans';
 import { isCashier } from '@/lib/roles';
 
 const STORE_NAV = [
     { label: 'Home', route: 'dashboard', match: ['dashboard'], icon: House },
     { label: 'POS', route: 'sales.pos', match: ['sales.pos', 'sales.events.jointPos', 'pos.lock'], icon: ShoppingCart },
+    { label: 'Tables', route: 'tables.index', match: ['tables.*'], icon: UtensilsCrossed }, // restaurants only
     { label: 'Sales', route: 'sales.index', match: ['sales.index', 'sales.tax'], icon: Receipt },
     { label: 'Pre-orders', route: 'preorders.index', match: ['preorders.*'], icon: ClipboardList },
     { label: 'Quotes & Invoices', route: 'sales.invoices.index', match: ['sales.invoices.*', 'sales.quotations.*'], icon: FileText },
@@ -20,8 +22,15 @@ export const ADMIN_NAV = [
 
 export const isActive = (item) => item.match.some((pattern) => route().current(pattern));
 
-/** Cashiers only use the POS. */
-export const storeNav = (user) => (isCashier(user) ? STORE_NAV.filter((item) => item.route === 'sales.pos') : STORE_NAV);
+const ESSENTIAL_ROUTES = ['dashboard', 'sales.pos', 'tables.index', 'inventory.index'];
+
+/** Cashiers only use the POS; the Essential plan has fewer sections. Takes the shared page props. */
+export function storeNav({ auth: { user }, company }) {
+    if (isCashier(user)) return STORE_NAV.filter((item) => item.route === 'sales.pos');
+
+    return STORE_NAV.filter((item) => (isBusiness(company) || ESSENTIAL_ROUTES.includes(item.route))
+        && (item.route !== 'tables.index' || isRestaurant(company)));
+}
 
 /** Account links, in the user menu (desktop) and the slide-out menu. Takes the shared page props. */
 export function storeLinks({ auth: { user }, store, company }) {

@@ -50,6 +50,8 @@ class HandleInertiaRequests extends Middleware
                 return [
                     'id' => $company->id,
                     'name' => $company->name,
+                    'plan' => $company->plan,
+                    'business_type' => $company->business_type,
                     'is_owner' => (bool) ($user?->isOwner() && $user->company_id === $company->id),
                     'setup_done' => $company->setup_completed_at !== null,
                     'subscription' => $company->subscriptionSummary(),

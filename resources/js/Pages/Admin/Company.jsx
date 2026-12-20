@@ -15,7 +15,7 @@ import { Textarea } from '@/Components/ui/textarea';
 import { formatDate, formatMoney, today } from '@/lib/format';
 
 /** Master admin: one company's subscription, bills, stores and users. */
-export default function Company({ company, subscription, monthlyLines, stores, users, productsCount, invoices, currency }) {
+export default function Company({ company, subscription, monthlyLines, stores, users, productsCount, invoices, chip, currency }) {
     const money = (v) => `${currency} ${formatMoney(v)}`;
     const [paying, setPaying] = useState(null);
     const [newBill, setNewBill] = useState(false);
@@ -27,6 +27,7 @@ export default function Company({ company, subscription, monthlyLines, stores, u
             actions={<Button variant="outline" asChild><Link href={route('admin.dashboard')}><ArrowLeft />All companies</Link></Button>}
         >
             <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                <Badge variant="outline">{company.plan === 'business' ? 'Business' : 'Essential'}</Badge>
                 <SubscriptionBadge status={subscription.status} />
                 <span>Since {formatDate(company.created_at)}</span>
                 <span>· {company.owner ? `${company.owner.name} (${company.owner.email})` : 'No owner'}</span>
@@ -149,6 +150,7 @@ export default function Company({ company, subscription, monthlyLines, stores, u
                         </CardContent>
                     </Card>
                     <SubscriptionForm company={company} users={users} />
+                    <ChipForm companyId={company.id} chip={chip} money={money} />
                 </div>
             </div>
 
@@ -162,6 +164,7 @@ export default function Company({ company, subscription, monthlyLines, stores, u
 function SubscriptionForm({ company, users }) {
     const form = useForm({
         name: company.name,
+        plan: company.plan,
         is_free: company.is_free,
         is_suspended: company.is_suspended,
         suspended_reason: company.suspended_reason ?? '',
@@ -180,6 +183,13 @@ function SubscriptionForm({ company, users }) {
                     <div className="space-y-2">
                         <Label htmlFor="c-name">Company name</Label>
                         <Input id="c-name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="c-plan">Plan</Label>
+                        <select id="c-plan" className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={form.data.plan} onChange={(e) => form.setData('plan', e.target.value)}>
+                            <option value="essential">Essential (free)</option>
+                            <option value="business">Business</option>
+                        </select>
                     </div>
                     <label className="flex items-start gap-2 rounded-md border p-3 text-sm">
                         <input type="checkbox" className="mt-0.5 rounded border-input" checked={form.data.is_free} onChange={(e) => form.setData('is_free', e.target.checked)} />
@@ -216,6 +226,66 @@ function SubscriptionForm({ company, users }) {
                     {Object.values(form.errors).length > 0 && <p className="text-sm text-destructive">{Object.values(form.errors)[0]}</p>}
                     <Button type="submit" className="w-full" disabled={form.processing}>Save</Button>
                 </form>
+            </CardContent>
+        </Card>
+    );
+}
+
+/** The merchant's own CHIP account: a DuitNow QR with the exact amount at the POS, confirmed by CHIP. */
+function ChipForm({ companyId, chip, money }) {
+    const form = useForm({ enabled: chip.enabled, brand_id: chip.brand_id, secret_key: '' });
+    const submit = (e) => {
+        e.preventDefault();
+        form.put(route('admin.companies.chip', companyId), { preserveScroll: true, onSuccess: () => form.setData('secret_key', '') });
+    };
+    const state = (p) => (p.status === 'paid' && !p.sale_id ? 'paid, sale not saved' : p.status);
+
+    return (
+        <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-base">DuitNow QR by CHIP</CardTitle>
+                <Badge variant={chip.enabled ? 'default' : 'outline'}>{chip.enabled ? 'On' : 'Off'}</Badge>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <p className="text-xs text-muted-foreground">
+                    The POS shows a QR for the exact amount and completes the sale when CHIP confirms it. Money goes to the merchant&apos;s own CHIP account.
+                </p>
+                <form onSubmit={submit} className="space-y-4">
+                    <label className="flex items-center gap-2 rounded-md border p-3 text-sm font-medium">
+                        <input type="checkbox" className="rounded border-input" checked={form.data.enabled} onChange={(e) => form.setData('enabled', e.target.checked)} />
+                        Take CHIP payments at the POS
+                    </label>
+                    {form.data.enabled && (
+                        <>
+                            <div className="space-y-2">
+                                <Label htmlFor="chip-brand">Brand ID</Label>
+                                <Input id="chip-brand" className="font-mono text-xs" autoComplete="off" value={form.data.brand_id} onChange={(e) => form.setData('brand_id', e.target.value.trim())} />
+                                {form.errors.brand_id && <p className="text-sm text-destructive">{form.errors.brand_id}</p>}
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="chip-key">Secret key</Label>
+                                <Input id="chip-key" type="password" autoComplete="new-password" value={form.data.secret_key} onChange={(e) => form.setData('secret_key', e.target.value)} placeholder={chip.has_key ? 'Saved. Leave empty to keep it' : ''} />
+                                {form.errors.secret_key && <p className="text-sm text-destructive">{form.errors.secret_key}</p>}
+                                <p className="text-xs text-muted-foreground">Both are in the merchant&apos;s CHIP portal, under Developers. A test key takes no real money.</p>
+                            </div>
+                        </>
+                    )}
+                    <Button type="submit" className="w-full" disabled={form.processing}>{form.data.enabled ? 'Check with CHIP and save' : 'Save'}</Button>
+                </form>
+                {chip.payments.length > 0 && (
+                    <div className="space-y-1 border-t pt-3 text-xs">
+                        <p className="font-medium">Last payments</p>
+                        {chip.payments.map((p) => (
+                            <div key={p.id}>
+                                <p className="flex justify-between gap-2">
+                                    <span className="text-muted-foreground">{formatDate(p.created_at)} · {state(p)}{p.is_test ? ' (test)' : ''}</span>
+                                    <span className="tabular-nums">{money(p.amount)}</span>
+                                </p>
+                                {p.error && <p className="text-destructive">{p.error}</p>}
+                            </div>
+                        ))}
+                    </div>
+                )}
             </CardContent>
         </Card>
     );

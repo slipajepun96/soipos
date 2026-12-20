@@ -43,6 +43,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('sign-up', fn (Request $request) => Limit::perHour(10)->by('signup|'.$request->ip()));
         // Guessing a personal code (POS lock, manager approval).
         RateLimiter::for('scan-code', fn (Request $request) => Limit::perMinute(15)->by('scan|'.($request->user()?->getKey() ?? $request->ip())));
+        // Everyone in a restaurant shares its Wi-Fi address, so mostly count per table.
+        RateLimiter::for('table-order', fn (Request $request) => [
+            Limit::perMinute(15)->by('table|'.$request->route('token')),
+            Limit::perMinute(120)->by('table-ip|'.$request->ip()),
+        ]);
         RateLimiter::for('public-form',fn (Request $request) => Limit::perMinute(10)->by('form|'.$request->route()?->getName().'|'.$request->ip()));
     }
 }

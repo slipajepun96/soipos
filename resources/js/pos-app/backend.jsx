@@ -11,6 +11,7 @@ import { withLoading } from '@/lib/loading';
 import { openBlob } from '@/lib/native';
 import { errorMessage } from '@/lib/notifications';
 import { quote } from '@/lib/tax';
+import { newUuid } from '@/lib/uuid';
 import { biometricStatus, offerBiometric, removeBiometric, unlockWithBiometric } from './biometric';
 import { getPrinter, printFile, printerError } from './printer';
 import { receiptImage } from './receipt';
@@ -20,14 +21,6 @@ import { TIMEOUT, forgetSale, get, isStale, isUnreachable, keepSale, lockPos, no
 /** The app's version of lib/posBackend.js: sales are first saved on the phone, then sent. */
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-
-/** Like crypto.randomUUID(), which older phones do not have on the app's own address. */
-function newUuid() {
-    const b = crypto.getRandomValues(new Uint8Array(16));
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    return [...b].map((v) => v.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
-}
 
 // An invoice that got no answer may have been saved: trying the same one again must not make a second.
 let lastInvoice = { key: '', uuid: '' };
@@ -146,6 +139,8 @@ function describe(payload, data, seller, { uuid, now }) {
         balance_due: 0,
     };
 }
+
+export const useOnline = () => usePosStore().online;
 
 export const refreshStock = () => { sync(); };
 

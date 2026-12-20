@@ -79,6 +79,8 @@ class SetupController extends Controller
             'product_low_stock_limit' => 'low stock limit',
         ]);
 
+        Product::assertPlanHasRoom();
+
         DB::transaction(function () use ($data, $weighed, $tracked) {
             $product = Product::create([
                 'product_name' => $data['product_name'],

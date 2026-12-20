@@ -47,7 +47,10 @@ class SaasTest extends TestCase
 
     private function signUp(string $company = 'Kedai Ali', string $email = 'ali@example.com'): array
     {
-        return $this->billing->signUp($company, "{$company} HQ", ['name' => 'Ali', 'email' => $email, 'password' => 'secret-pass-1']);
+        $made = $this->billing->signUp($company, "{$company} HQ", ['name' => 'Ali', 'email' => $email, 'password' => 'secret-pass-1']);
+        $made[0]->update(['business_type' => 'retail']); // answered after sign-up
+
+        return $made;
     }
 
     private function actingInStore(User $user, Store $store)
@@ -413,7 +416,7 @@ class SaasTest extends TestCase
         $this->post(route('register.store'), [
             'company_name' => 'Kedai Ali', 'store_name' => 'Kuantan', 'name' => 'Ali', 'email' => 'Ali@Example.com',
             'password' => 'secret-pass-1', 'password_confirmation' => 'secret-pass-1', 'accept_terms' => '1',
-        ])->assertRedirect(route('setup.show'));
+        ])->assertRedirect(route('onboarding.show'));
 
         $user = User::where('email', 'ali@example.com')->firstOrFail();
         $this->assertAuthenticatedAs($user);
@@ -956,5 +959,119 @@ class SaasTest extends TestCase
         $this->actingInStore($owner, $store)->get('/home', $app)
             ->assertStatus(402)->assertInertia(fn (Assert $page) => $page->component('Company/Inactive'));
         $this->actingInStore($owner, $store)->get('/home')->assertRedirect(route('company.show', ['tab' => 'billing']));
+    }
+
+    public function test_essential_is_free_and_only_opens_the_pos_products_and_inventory(): void
+    {
+        [$company, $store, $owner] = $this->billing->signUp('Kedai Kecil', 'Kecil', ['name' => 'Siti', 'email' => 'siti@example.com', 'password' => 'secret-pass-1'], 'essential');
+        $this->assertNull($company->trial_ends_at);
+        $company->update(['business_type' => 'retail']);
+        Carbon::setTestNow(now()->addYear());
+        $this->assertSame('free', $company->fresh()->billingStatus());
+        $this->assertSame(0.0, $company->fresh()->monthlyPrice());
+        $this->assertSame(0, $this->billing->issueDueRenewals());
+
+        $as = fn () => $this->actingInStore($owner, $store);
+        foreach (['dashboard', 'product.index', 'inventory.index', 'inventory.stockIn.index', 'supplier.index', 'settings.edit', 'pos.sales'] as $open) {
+            $as()->get(route($open))->assertOk();
+        }
+        $as()->get(route('sales.pos'))->assertInertia(fn (Assert $page) => $page->where('business', false)->where('events', []));
+        $as()->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->missing('stats.today_total')->has('stats.products'));
+        foreach (['sales.index', 'sales.tax', 'sales.tax.csv', 'preorders.index', 'sales.quotations.index', 'sales.invoices.index', 'sales.events.index'] as $closed) {
+            $as()->get(route($closed))->assertRedirect(route('company.show', ['tab' => 'billing']));
+        }
+        $as()->getJson(route('pos.preorders.search'))->assertForbidden();
+        $as()->postJson(route('sales.checkout'), ['document_type' => 'invoice', 'sales_event_id' => 'x'])->assertJsonValidationErrors(['document_type', 'sales_event_id']);
+
+        // One store only.
+        $as()->post(route('company.stores.store'), ['name' => 'Second'])->assertSessionHasErrors('name');
+        $this->assertSame(1, $company->stores()->count());
+    }
+
+    public function test_business_has_a_store_limit(): void
+    {
+        PlatformSetting::setMany(['business_store_limit' => 2]);
+        [$company, $store, $owner] = $this->signUp();
+        $this->actingInStore($owner, $store)->post(route('company.stores.store'), ['name' => 'Second'])->assertSessionHasNoErrors();
+        $this->actingInStore($owner, $store)->post(route('company.stores.store'), ['name' => 'Third'])->assertSessionHasErrors('name');
+        $this->assertSame(2, $company->activeStoreCount());
+
+        // Two open stores do not fit in Essential.
+        $this->actingInStore($owner, $store)->put(route('company.plan.update'), ['plan' => 'essential'])->assertSessionHasErrors('plan');
+        $this->assertTrue($company->fresh()->isBusiness());
+    }
+
+    public function test_changing_plan_starts_one_trial_then_needs_a_paid_bill(): void
+    {
+        [$company, $store, $owner] = $this->billing->signUp('Kedai Kecil', 'Kecil', ['name' => 'Siti', 'email' => 'siti@example.com', 'password' => 'secret-pass-1'], 'essential');
+        $change = fn (string $plan) => $this->actingInStore($owner, $store)->put(route('company.plan.update'), ['plan' => $plan])->assertSessionHasNoErrors();
+
+        $change('business');
+        $this->assertSame('trial', $company->refresh()->billingStatus());
+        $this->billing->issueRenewal($company);
+        $change('essential');
+        $this->assertSame('free', $company->refresh()->billingStatus());
+        $this->assertSame(0, $company->invoices()->where('status', 'unpaid')->count());
+
+        // The trial is used up: Business waits for the payment, and asking twice makes one bill.
+        Carbon::setTestNow(now()->addDays(30));
+        $change('business');
+        $change('business');
+        $this->assertFalse($company->refresh()->isBusiness());
+        $bill = $company->invoices()->where('status', 'unpaid')->sole();
+        $this->assertEquals(50, $bill->amount);
+        $this->billing->markPaid($bill);
+        $this->assertTrue($company->refresh()->isBusiness());
+        $this->assertSame('active', $company->billingStatus());
+        $this->actingInStore($owner, $store)->get(route('sales.index'))->assertOk();
+    }
+
+    public function test_register_with_the_essential_plan(): void
+    {
+        $this->get(route('register', ['plan' => 'essential']))->assertInertia(fn (Assert $page) => $page->where('plan', 'essential'));
+        $this->post(route('register.store'), [
+            'plan' => 'essential', 'company_name' => 'Kedai Ali', 'store_name' => 'Kuantan', 'name' => 'Ali', 'email' => 'ali@example.com',
+            'password' => 'secret-pass-1', 'password_confirmation' => 'secret-pass-1', 'accept_terms' => '1',
+        ])->assertRedirect(route('onboarding.show'));
+        $this->assertFalse(Company::where('name', 'Kedai Ali')->firstOrFail()->isBusiness());
+    }
+
+    public function test_essential_has_a_product_limit(): void
+    {
+        $this->assertSame(30.0, PlatformSetting::number('essential_product_limit'));
+        PlatformSetting::setMany(['essential_product_limit' => 2]);
+        [$company, $store, $owner] = $this->billing->signUp('Kedai Kecil', 'Kecil', ['name' => 'Siti', 'email' => 'siti@example.com', 'password' => 'secret-pass-1'], 'essential');
+        $fields = ['product_unit' => 'pcs', 'product_num_of_measure' => 1, 'product_price' => 5, 'sold_by' => 'unit', 'track_stock' => false];
+        $add = fn (string $name, string $route = 'product.saveProduct') => $this->actingInStore($owner, $store)->post(route($route), ['product_name' => $name] + $fields);
+        $count = fn () => DB::table('products')->where('company_id', $company->id)->count();
+
+        $add('A')->assertSessionHasNoErrors();
+        $add('B', 'setup.product')->assertSessionHasNoErrors();
+        $add('C')->assertSessionHasErrors('product_name');
+        $add('C', 'setup.product')->assertSessionHasErrors('product_name');
+        $this->assertSame(2, $count());
+
+        // A deactivated product makes room; Business has no limit.
+        $this->actingInStore($owner, $store)->post(route('product.deactivateProduct'), ['id' => DB::table('products')->where('product_name', 'A')->value('id')]);
+        $add('C')->assertSessionHasNoErrors();
+        $add('D')->assertSessionHasErrors('product_name');
+        $company->update(['plan' => 'business', 'trial_ends_at' => now()->addWeek()]);
+        $add('D')->assertSessionHasNoErrors();
+        $this->assertSame(4, $count());
+    }
+
+    public function test_the_homepage_links_to_the_app_stores_once_they_are_set(): void
+    {
+        $this->get('/')->assertInertia(fn ($page) => $page->where('apps', ['apple' => null, 'google' => null]));
+
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_master_admin' => true, 'is_active' => true])->save();
+        $save = fn (array $links) => $this->actingAs($admin)->putJson(route('admin.pricing.update'), array_filter(PlatformSetting::settings(), fn ($v) => $v !== null) + $links);
+        $save(['app_store_url' => 'https://evil.example/app'])->assertJsonValidationErrors('app_store_url');
+        $save(['app_store_url' => 'https://apps.apple.com/my/app/id1', 'google_play_url' => null])->assertRedirect();
+
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->get('/')->assertInertia(fn ($page) => $page->where('apps', ['apple' => 'https://apps.apple.com/my/app/id1', 'google' => null]));
     }
 }

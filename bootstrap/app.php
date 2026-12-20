@@ -3,7 +3,9 @@
 use App\Http\Middleware\AuthenticatePosDevice;
 use App\Http\Middleware\EnsureCompanyOwner;
 use App\Http\Middleware\EnsureMasterAdmin;
+use App\Http\Middleware\EnsurePlanAllows;
 use App\Http\Middleware\EnsurePosUnlocked;
+use App\Http\Middleware\EnsureRestaurant;
 use App\Http\Middleware\EnsureRoleAllowed;
 use App\Http\Middleware\EnsureStoreSelected;
 use App\Http\Middleware\EnsureSubscriptionActive;
@@ -61,6 +63,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'subscribed' => EnsureSubscriptionActive::class,
             'owner' => EnsureCompanyOwner::class,
             'role.allowed' => EnsureRoleAllowed::class,
+            'plan.allows' => EnsurePlanAllows::class,
+            'restaurant' => EnsureRestaurant::class,
             'pos.device' => AuthenticatePosDevice::class,
             'pos.unlocked' => EnsurePosUnlocked::class,
         ]);

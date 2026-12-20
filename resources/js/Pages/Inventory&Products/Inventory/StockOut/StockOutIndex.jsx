@@ -1,10 +1,13 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import InventoryPage from '@/Components/inventory/InventoryPage';
 import DocumentTable from '@/Components/inventory/DocumentTable';
+import { isBusiness } from '@/lib/plans';
 
 export default function StockOutIndex({ stock_docs = [] }) {
+    const { company } = usePage().props;
+
     return (
         <InventoryPage
             title="Stock Out"
@@ -18,12 +21,14 @@ export default function StockOutIndex({ stock_docs = [] }) {
                             Stock out (SOD)
                         </Link>
                     </Button>
-                    <Button asChild>
-                        <Link href={route('sales.invoices.create')}>
-                            <Plus />
-                            Sales invoice
-                        </Link>
-                    </Button>
+                    {isBusiness(company) && (
+                        <Button asChild>
+                            <Link href={route('sales.invoices.create')}>
+                                <Plus />
+                                Sales invoice
+                            </Link>
+                        </Button>
+                    )}
                 </>
             )}
         >

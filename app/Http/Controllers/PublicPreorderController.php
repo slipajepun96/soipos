@@ -93,8 +93,8 @@ class PublicPreorderController extends Controller
     {
         $session = PreorderSession::withoutGlobalScope('store')->where('public_token', $token)->firstOrFail();
         $store = Store::with('company')->whereKey($session->store_id)->where('is_active', true)->first();
-        // Closed store, or its company's subscription has lapsed: the form is offline.
-        abort_unless($store && (! $store->company || $store->company->canOperate()), 404);
+        // Closed store, or its company's subscription has lapsed or is on Essential: the form is offline.
+        abort_unless($store && (! $store->company || ($store->company->canOperate() && $store->company->isBusiness())), 404);
         CurrentStore::set($session->store_id);
 
         return $session->load('items.product:id,product_img_address');

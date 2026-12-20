@@ -14,7 +14,9 @@ import EditProductCategories from './Partials/EditProductCategories';
 import DeleteProductCategories from './Partials/DeleteProductCategories';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/Components/ui/tabs"
 
-export default function ProductIndex({ products , product_categories , suppliers}) {
+export default function ProductIndex({ products , product_categories , suppliers, productLimit = null}) {
+    const activeCount = products.filter((p) => Number(p.is_active) === 1).length;
+    const full = productLimit !== null && activeCount >= productLimit;
     const { flash } = usePage().props;
 
         // Function to sort categories hierarchically
@@ -169,8 +171,13 @@ export default function ProductIndex({ products , product_categories , suppliers
                             <TabsTrigger value="productCategories">Product Categories</TabsTrigger>
                         </TabsList>
                         <TabsContent value="product">
-                            <div className='py-2'>
-                                <AddProduct product_categories={product_categories} suppliers={suppliers} products={products} />  
+                            <div className='flex flex-wrap items-center gap-3 py-2'>
+                                {!full && <AddProduct product_categories={product_categories} suppliers={suppliers} products={products} />}
+                                {productLimit !== null && (
+                                    <p className="text-sm text-muted-foreground">
+                                        {activeCount} of {productLimit} products used.{full && ' Deactivate or delete one to add another.'}
+                                    </p>
+                                )}
                             </div>
                               
                             <DataTable columns={columns} data={products} />

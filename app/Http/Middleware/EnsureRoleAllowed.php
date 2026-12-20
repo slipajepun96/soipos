@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureRoleAllowed
 {
     private const CASHIER_ROUTES = [
-        'sales.pos', 'sales.checkout', 'pos.*',
+        'sales.pos', 'sales.checkout', 'pos.*', // pos.tables.*: waiters take orders
         'sales.receipt', 'sales.receipt.a4', 'sales.invoice', 'sales.payments.proof.store', // finish and print a sale
         'sales.void',                                                   // needs a manager's code
         'sales.events.jointPos', 'sales.events.jointCheckout', 'sales.joint.receipt', 'sales.joint.proof',

@@ -37,7 +37,7 @@ function StoreMenu(props) {
                     <button type="button" onClick={closeMenu} className="rounded-md p-2 hover:bg-accent" aria-label="Close menu"><X className="h-5 w-5" /></button>
                 </div>
                 <div className="grid shrink-0 grow auto-rows-min grid-cols-2 gap-2 p-3">
-                    {storeNav(user).map(({ icon: Icon, ...item }) => (
+                    {storeNav(props).map(({ icon: Icon, ...item }) => (
                         <Link
                             key={item.route}
                             href={route(item.route)}

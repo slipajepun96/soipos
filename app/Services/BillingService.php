@@ -19,13 +19,14 @@ use Illuminate\Validation\ValidationException;
  */
 class BillingService
 {
-    /** New customer: company + first store + owner (name, email, password), on a free trial. */
-    public function signUp(string $companyName, string $storeName, array $owner): array
+    /** New customer: company + first store + owner (name, email, password). Business starts with a free trial; Essential is free. */
+    public function signUp(string $companyName, string $storeName, array $owner, string $plan = 'business'): array
     {
-        return DB::transaction(function () use ($companyName, $storeName, $owner) {
+        return DB::transaction(function () use ($companyName, $storeName, $owner, $plan) {
             $company = Company::create([
                 'name' => $companyName,
-                'trial_ends_at' => now()->addDays((int) PlatformSetting::number('trial_days'))->endOfDay(),
+                'plan' => $plan,
+                'trial_ends_at' => $plan === 'business' ? $this->trialEnd() : null,
             ]);
             $store = $this->createStore($company, $storeName);
 
@@ -35,6 +36,53 @@ class BillingService
 
             return [$company, $store, $user];
         });
+    }
+
+    private function trialEnd(): Carbon
+    {
+        return now()->addDays((int) PlatformSetting::number('trial_days'))->endOfDay();
+    }
+
+    /**
+     * Owner switches plan. Essential: at once. Business: at once while a trial or paid month is running
+     * (the first time, the trial starts now); otherwise a bill is issued and Business starts when it is paid.
+     */
+    public function changePlan(Company $company, string $plan): ?SubscriptionInvoice
+    {
+        return DB::transaction(function () use ($company, $plan) {
+            if ($plan === 'essential') {
+                if ($company->activeStoreCount() > 1) {
+                    throw ValidationException::withMessages(['plan' => 'Essential is for 1 store. Close your other stores first.']);
+                }
+                if ($company->invoices()->where('type', 'renewal')->where('status', 'unpaid')->whereNotNull('proof_path')->exists()) {
+                    throw ValidationException::withMessages(['plan' => 'Your payment is being checked. Change the plan after it is confirmed.']);
+                }
+                $company->update(['plan' => 'essential']);
+                $this->voidRenewals($company);
+
+                return null;
+            }
+
+            if ($company->isBusiness()) {
+                return null;
+            }
+            if ($company->coveredUntil() === null) {
+                $company->trial_ends_at = $this->trialEnd();
+            }
+            if ($company->is_free || $company->coveredUntil()->isFuture()) {
+                $company->fill(['plan' => 'business'])->save();
+
+                return null;
+            }
+
+            return $company->invoices()->where('type', 'renewal')->where('status', 'unpaid')->first() ?? $this->issueRenewal($company);
+        });
+    }
+
+    /** Essential has no monthly bill. */
+    public function voidRenewals(Company $company): void
+    {
+        $company->invoices()->where('type', 'renewal')->where('status', 'unpaid')->update(['status' => 'void']);
     }
 
     /** A new, empty store in the company (no charge: see addStore for paid additions). */
@@ -70,8 +118,12 @@ class BillingService
             $chargeNow = round($monthlyIncrease * $days / $periodDays, 2);
         }
 
+        $limit = $company->storeLimit();
+
         return [
-            'allowed' => $company->canOperate() && $status !== 'past_due',
+            'allowed' => $company->canOperate() && $status !== 'past_due' && $count < $limit,
+            'limit' => $limit,
+            'limit_reached' => $count >= $limit,
             'status' => $status,
             'charge_now' => $status === 'free' ? 0.0 : $chargeNow,
             'remaining_days' => $days,
@@ -88,9 +140,11 @@ class BillingService
         return DB::transaction(function () use ($company, $name, $shortCode) {
             $quote = $this->quoteExtraStore($company);
             if (! $quote['allowed']) {
-                throw ValidationException::withMessages(['name' => $quote['status'] === 'past_due'
-                    ? 'Pay the overdue bill before adding a store.'
-                    : 'Your subscription is not active. Renew it before adding a store.']);
+                throw ValidationException::withMessages(['name' => match (true) {
+                    $quote['limit_reached'] => $this->limitMessage($quote['limit']),
+                    $quote['status'] === 'past_due' => 'Pay the overdue bill before adding a store.',
+                    default => 'Your subscription is not active. Renew it before adding a store.',
+                }]);
             }
 
             $store = $this->createStore($company, $name, $shortCode);
@@ -107,7 +161,9 @@ class BillingService
         return DB::transaction(function () use ($company, $store) {
             $quote = $this->quoteExtraStore($company);
             if (! $quote['allowed']) {
-                throw ValidationException::withMessages(['is_active' => 'Your subscription is not active. Renew it before reopening a store.']);
+                throw ValidationException::withMessages(['is_active' => $quote['limit_reached']
+                    ? $this->limitMessage($quote['limit'])
+                    : 'Your subscription is not active. Renew it before reopening a store.']);
             }
             $store->update(['is_active' => true]);
             $invoice = $this->chargeExtraStore($company, $store, $quote);
@@ -115,6 +171,11 @@ class BillingService
 
             return $invoice;
         });
+    }
+
+    private function limitMessage(int $limit): string
+    {
+        return "Your plan allows {$limit} open store".($limit === 1 ? '' : 's').'.';
     }
 
     private function chargeExtraStore(Company $company, Store $store, array $quote): ?SubscriptionInvoice
@@ -156,7 +217,7 @@ class BillingService
         $issued = 0;
         $notice = (int) PlatformSetting::number('renewal_notice_days');
 
-        Company::where('is_free', false)->where('is_suspended', false)->each(function (Company $company) use ($notice, &$issued) {
+        Company::where('plan', 'business')->where('is_free', false)->where('is_suspended', false)->each(function (Company $company) use ($notice, &$issued) {
             $covered = $company->coveredUntil();
             if (! $covered || $covered->copy()->startOfDay()->subDays($notice)->gt(today())) {
                 return;
@@ -216,7 +277,7 @@ class BillingService
 
     /**
      * Record a payment. A renewal extends the subscription: from the end of the paid period,
-     * or from today if it had lapsed, by one month.
+     * or from today if it had lapsed, by one month. It is always for Business, so an Essential company moves up.
      */
     public function markPaid(SubscriptionInvoice $invoice, string $method = 'manual', ?string $reference = null, ?Carbon $paidAt = null): SubscriptionInvoice
     {
@@ -235,9 +296,11 @@ class BillingService
                 }
                 $end = $start->copy()->addMonthNoOverflow()->subDay();
                 $invoice->fill(['period_start' => $start, 'period_end' => $end]);
+                $company->plan = 'business';
                 if (! $company->paid_until || $company->paid_until->lt($end)) {
-                    $company->update(['paid_until' => $end]);
+                    $company->paid_until = $end;
                 }
+                $company->save();
             }
 
             $invoice->fill([

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { router, useForm, usePage } from '@inertiajs/react';
-import { ExternalLink, FileText, Pencil, Plus, QrCode, Trash2, Upload } from 'lucide-react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Check, ExternalLink, FileText, Pencil, Plus, QrCode, Trash2, Upload } from 'lucide-react';
 import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import InventoryPage from '@/Components/inventory/InventoryPage';
 import TaxTab from '@/Components/settings/TaxTab';
 import SettingsTabs from '@/Components/settings/SettingsTabs';
+import AddOns from '@/Components/billing/AddOns';
 import { InvoiceBadge, SubscriptionBadge } from '@/Components/billing/SubscriptionBadge';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
@@ -15,6 +16,7 @@ import { Label } from '@/Components/ui/label';
 import AccessCodeDialog from '@/Components/company/AccessCodeDialog';
 import { formatDate, formatMoney } from '@/lib/format';
 import { isNativeApp } from '@/lib/native';
+import { planList } from '@/lib/plans';
 import { ROLES, roleLabel } from '@/lib/roles';
 
 /** The owner's part of Settings: stores, members and the subscription. */
@@ -39,7 +41,7 @@ export default function Manage({ tab, account, subscription, stores, staff, invo
 
 function SubscriptionCard({ subscription: s, money }) {
     const line = {
-        free: 'Your company is on a free plan. No bills.',
+        free: s.plan === 'essential' ? 'Essential plan: free for 1 store. No monthly bills.' : 'Your company is on a free plan. No bills.',
         trial: `Free trial: ${s.days_left} day${s.days_left === 1 ? '' : 's'} left (until ${formatDate(s.trial_ends_at)}).`,
         active: `Paid until ${formatDate(s.paid_until)}.`,
         past_due: 'A bill is overdue. Pay it soon to keep using SoiPOS.',
@@ -73,10 +75,12 @@ function StoresTab({ stores, quote, money }) {
     return (
         <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-muted-foreground">All stores share one product list, categories and suppliers. Stock, sales and settings are kept per store.</p>
+                <p className="min-w-0 flex-1 basis-72 text-sm text-muted-foreground">All stores share one product list, categories and suppliers. Stock, sales and settings are kept per store.</p>
                 {!isNativeApp && <Button onClick={() => setEditing({})} disabled={!quote.allowed}><Plus />Add store</Button>}
             </div>
-            {!quote.allowed && !isNativeApp && <p className="text-sm text-destructive">Pay the outstanding bill before adding stores.</p>}
+            {!quote.allowed && !isNativeApp && (quote.limit_reached
+                ? <p className="text-sm text-muted-foreground">Your plan allows {quote.limit} open store{quote.limit === 1 ? '' : 's'}. <Link href={route('company.show', { tab: 'billing' })} className="underline underline-offset-4">See plans</Link></p>
+                : <p className="text-sm text-destructive">Pay the outstanding bill before adding stores.</p>)}
             <Card>
                 <CardContent className="divide-y p-0">
                     {stores.map((s) => (
@@ -116,7 +120,7 @@ function StoreDialog({ store, quote, money, onClose }) {
     };
 
     const reopening = store?.id && !store.is_active && form.data.is_active;
-    const costNote = !isNativeApp && (isNew || reopening) && quote.status !== 'free' && (
+    const costNote = !isNativeApp && (isNew || reopening) && quote.monthly_increase > 0 && (
         <div className="rounded-md bg-muted p-3 text-sm">
             {quote.status === 'trial'
                 ? <>Free during your trial. Afterwards your monthly bill goes up by <b>{money(quote.monthly_increase)}</b> (new total {money(quote.new_monthly_price)}).</>
@@ -340,11 +344,16 @@ function StaffDialog({ user, stores, locked, onClose }) {
 function BillingTab({ company, subscription, invoices, pricing, payTo, money }) {
     const unpaid = invoices.filter((i) => i.status === 'unpaid');
     const hasBank = payTo.bank_name && payTo.bank_account_no;
-    const nameForm = useForm({ name: company.name });
+    const nameForm = useForm({ name: company.name, business_type: company.business_type ?? 'retail' });
 
     return (
         <div className="grid gap-4 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
+                <PlanPicker subscription={subscription} pricing={pricing} upgradeBill={unpaid.find((i) => i.type === 'renewal')} money={money} />
+                <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-base">Add-ons</CardTitle></CardHeader>
+                    <CardContent><AddOns currency={pricing.currency} /></CardContent>
+                </Card>
                 <Card>
                     <CardHeader className="pb-2"><CardTitle className="text-base">Bills</CardTitle></CardHeader>
                     <CardContent className="divide-y p-0">
@@ -372,26 +381,80 @@ function BillingTab({ company, subscription, invoices, pricing, payTo, money }) 
                     </Card>
                 )}
                 <Card>
-                    <CardHeader className="pb-2"><CardTitle className="text-base">Plan</CardTitle></CardHeader>
-                    <CardContent className="space-y-1 text-sm">
-                        <p className="flex justify-between"><span className="text-muted-foreground">First store</span><span className="tabular-nums">{money(pricing.base_price)} / month</span></p>
-                        <p className="flex justify-between"><span className="text-muted-foreground">Each additional store</span><span className="tabular-nums">{money(pricing.extra_store_price)} / month</span></p>
-                        <p className="pt-2 text-xs text-muted-foreground">Bills are due on their date. After {pricing.grace_days} days unpaid, your stores are locked until paid.</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader className="pb-2"><CardTitle className="text-base">Company name</CardTitle></CardHeader>
+                    <CardHeader className="pb-2"><CardTitle className="text-base">Company</CardTitle></CardHeader>
                     <CardContent>
-                        <form onSubmit={(e) => { e.preventDefault(); nameForm.put(route('company.update'), { preserveScroll: true }); }} className="flex gap-2">
-                            <Input value={nameForm.data.name} onChange={(e) => nameForm.setData('name', e.target.value)} />
+                        <form onSubmit={(e) => { e.preventDefault(); nameForm.put(route('company.update'), { preserveScroll: true, onSuccess: () => nameForm.setDefaults() }); }} className="space-y-3">
+                            <Input aria-label="Company name" value={nameForm.data.name} onChange={(e) => nameForm.setData('name', e.target.value)} />
+                            <select aria-label="Type of business" className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" value={nameForm.data.business_type} onChange={(e) => nameForm.setData('business_type', e.target.value)}>
+                                <option value="retail">Mini market or shop</option>
+                                <option value="restaurant">Restaurant or cafe (tables)</option>
+                            </select>
                             <Button type="submit" variant="outline" disabled={nameForm.processing || !nameForm.isDirty}>Save</Button>
                         </form>
-                        <p className="mt-2 text-xs text-muted-foreground">Your account name, also on member cards. The name on receipts is in Store details.</p>
+                        <p className="mt-2 text-xs text-muted-foreground">The name is also on member cards. A restaurant gets tables with QR ordering. The name on receipts is in Store details.</p>
                         {nameForm.errors.name && <p className="mt-1 text-sm text-destructive">{nameForm.errors.name}</p>}
                     </CardContent>
                 </Card>
             </div>
         </div>
+    );
+}
+
+function PlanPicker({ subscription, pricing, upgradeBill, money }) {
+    const [saving, setSaving] = useState(false);
+    const { errors } = usePage().props;
+    const onBusiness = subscription.plan === 'business';
+    const waiting = !onBusiness && upgradeBill; // Business starts when this bill is paid
+
+    const change = async (plan) => {
+        const sure = plan === 'business' ? await confirmDialog({
+            title: 'Change to Business?',
+            description: pricing.trial_days > 0
+                ? `Your ${pricing.trial_days}-day free trial starts now. Afterwards Business is ${money(pricing.base_price)} a month.`
+                : `Business is ${money(pricing.base_price)} a month. If you have no paid days left, you get a bill and Business starts when it is paid.`,
+            confirmLabel: 'Change to Business',
+        }) : await confirmDialog({
+            title: waiting ? 'Cancel the upgrade?' : 'Change to Essential?',
+            description: waiting
+                ? `Bill ${upgradeBill.number} is cancelled and you stay on Essential.`
+                : 'Sales history, tax report, invoices, quotations, pre-orders and events close at once. Your data is kept and opens again if you return to Business.',
+            confirmLabel: waiting ? 'Cancel upgrade' : 'Change to Essential',
+        });
+        if (!sure) return;
+        router.put(route('company.plan.update'), { plan }, { preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false) });
+    };
+
+    return (
+        <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-base">Plan</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                    {planList(pricing).map((plan) => {
+                        const current = plan.key === subscription.plan;
+                        return (
+                            <div key={plan.key} className={`flex flex-col rounded-lg border p-4 text-sm ${current ? 'border-primary' : ''}`}>
+                                <p className="flex items-center justify-between gap-2 font-semibold">{plan.name}{current && <Badge>Current</Badge>}</p>
+                                <p className="tabular-nums text-muted-foreground">{plan.price > 0 ? `${money(plan.price)} / month` : plan.key === 'essential' ? 'Free' : 'Price not set yet'}</p>
+                                {plan.key === 'business' && pricing.extra_store_price > 0 && <p className="text-xs text-muted-foreground">+ {money(pricing.extra_store_price)} / month for each additional store</p>}
+                                <ul className="mb-4 mt-3 space-y-1.5">
+                                    {plan.points.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{t}</li>)}
+                                </ul>
+                                {!current && subscription.status !== 'suspended' && (waiting ? (
+                                    <div className="mt-auto space-y-2">
+                                        <p className="text-muted-foreground">Pay bill {upgradeBill.number} below to start Business.</p>
+                                        <Button variant="outline" className="w-full" disabled={saving} onClick={() => change('essential')}>Cancel upgrade</Button>
+                                    </div>
+                                ) : (
+                                    <Button variant={plan.key === 'business' ? 'default' : 'outline'} className="mt-auto w-full" disabled={saving} onClick={() => change(plan.key)}>Change to {plan.name}</Button>
+                                ))}
+                            </div>
+                        );
+                    })}
+                </div>
+                {errors?.plan && <p className="text-sm text-destructive">{errors.plan}</p>}
+                {onBusiness && subscription.status !== 'free' && <p className="text-xs text-muted-foreground">Bills are due on their date. After {pricing.grace_days} days unpaid, your stores are locked until paid.</p>}
+            </CardContent>
+        </Card>
     );
 }
 

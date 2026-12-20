@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Support\CompanyRule;
 use App\Support\StoreRule;
+use App\Models\Company;
 use App\Models\Preorder;
 use App\Models\Product;
 use App\Models\Quotation;
@@ -35,13 +36,16 @@ class SaleService
 
     /**
      * Validation rules shared by the POS checkout and the invoice form. `$alreadySold`: the phone
-     * app sends a sale made offline, so a product or event closed since does not refuse it.
+     * app sends a sale made offline, so a product or event closed since does not refuse it. `$fromTable`:
+     * a restaurant bill, which can still be paid after a product on it was deactivated.
      */
-    public static function rules(bool $alreadySold = false): array
+    public static function rules(bool $alreadySold = false, bool $fromTable = false): array
     {
+        $business = $alreadySold || (Company::find(CurrentCompany::id())?->isBusiness() ?? true); // Essential: cash sales only
+
         return [
-            'document_type' => ['required', Rule::in(['receipt', 'invoice'])],
-            'sales_event_id' => ['nullable', 'string',
+            'document_type' => ['required', Rule::in($business ? ['receipt', 'invoice'] : ['receipt'])],
+            'sales_event_id' => [...($business ? [] : ['prohibited']), 'nullable', 'string',
                 StoreRule::exists('sales_events')->where(fn ($q) => $alreadySold ? $q : $q->where('status', 'open'))],
             'sale_date' => ['nullable', 'date', 'before_or_equal:today'],
             'due_date' => ['nullable', 'date'],
@@ -53,9 +57,11 @@ class SaleService
             'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'string',
-                ...($alreadySold ? [] : [CompanyRule::exists('products')->where(fn ($q) => $q->where('is_active', '1'))])],
+                ...($alreadySold ? [] : [CompanyRule::exists('products')->where(fn ($q) => $fromTable ? $q : $q->where('is_active', '1'))])],
             'items.*.quantity' => ['required', 'numeric', 'min:0.001'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'table_item_ids' => ['nullable', 'array', 'max:500'], // what a restaurant table ordered and now pays
+            'table_item_ids.*' => ['string', 'max:36'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'service_charge' => ['boolean'],
             'expected_total' => ['nullable', 'numeric'], // what the screen showed
@@ -97,7 +103,7 @@ class SaleService
             $soldOffline = isset($data['sold_at']);
             $resolved ??= $this->resolveItems($data['items'], keepMissing: $soldOffline);
 
-            $lines = $this->stockLines($resolved, allowShort: $soldOffline);
+            $lines = $this->stockLines($resolved, allowShort: $soldOffline || ! empty($data['table_item_ids'])); // a table has already eaten it
 
             $priced = $this->price($resolved, $data, $data['tax'] ?? null,
                 isset($data['tax']) ? collect($data['items'])->pluck('tax_rate', 'product_id')->map(fn ($r) => (float) $r)->all() : null);
@@ -189,6 +195,9 @@ class SaleService
                 ]);
             }
             $sale->refreshBalance();
+            if (! empty($data['table_item_ids'])) {
+                app(TableOrderService::class)->settle($data['table_item_ids'], $sale, $soldOffline);
+            }
             if ($soldOffline) {
                 $sale->forceFill(['created_at' => $data['sold_at']])->save();
             }

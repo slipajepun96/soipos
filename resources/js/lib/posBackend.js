@@ -31,6 +31,9 @@ export const voidSale = (sale, { reason, code }, callbacks) => router.post(
 /** Throws when the receipt cannot be loaded. A joint checkout prints one combined receipt. */
 export const printReceipt = (sale) => printPdf(route(sale.joint ? 'sales.joint.receipt' : 'sales.receipt', sale.id));
 
+/** Whether the server can be asked now (the phone app also sells without a connection). */
+export const useOnline = () => true;
+
 /** Connection notice above the products (phone app only). */
 export const PosStatus = () => null;
 

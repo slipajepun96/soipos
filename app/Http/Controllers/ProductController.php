@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Support\CompanyRule;
+use App\Support\CurrentCompany;
 use App\Support\Tax;
 use App\Models\Product;
 use App\Models\ProductBundleItem;
@@ -35,6 +37,7 @@ class ProductController extends Controller
             'product_categories' => $product_categories,
             'suppliers' => $suppliers,
             'tax' => Tax::current(),
+            'productLimit' => Company::find(CurrentCompany::id())?->productLimit(),
         ]);
     }
 
@@ -63,6 +66,7 @@ class ProductController extends Controller
             // dd($validatedData);
 
             $components = $this->validateBundle($request);
+            Product::assertPlanHasRoom();
             $product = new Product($this->productFields($validatedData));
             $product->product_img_address = $this->storeImage($request);
             DB::transaction(function () use ($product, $components) {

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Company;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Sale;
@@ -14,6 +15,9 @@ class PosData
 {
     public static function get(): array
     {
+        $company = Company::find(CurrentCompany::id());
+        $business = $company?->isBusiness() ?? true;
+
         return [
             'products' => Tax::withRates(Product::where('is_active', '1')
                 ->orderBy('product_name')
@@ -25,8 +29,11 @@ class PosData
             'availableStock' => app(StockLedger::class)->saleableMap(),
             'paymentMethods' => Sale::PAYMENT_METHODS,
             'duitnowQr' => Setting::store()['duitnow_qr'],
+            'chipQr' => (bool) $company?->chip_enabled, // a DuitNow QR per sale, confirmed by CHIP
             'bankAccount' => Setting::bankAccount(),
-            'events' => SalesEvent::where('status', 'open')->withExists('partners')->orderBy('start_date')->get(['id', 'name', 'location', 'start_date', 'end_date']),
+            'restaurant' => (bool) $company?->isRestaurant(), // has tables
+            'business' => $business, // Essential: no events, pre-orders or invoices
+            'events' => ! $business ? [] : SalesEvent::where('status', 'open')->withExists('partners')->orderBy('start_date')->get(['id', 'name', 'location', 'start_date', 'end_date']),
         ];
     }
 }

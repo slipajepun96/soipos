@@ -1,23 +1,29 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
-    ArrowRight, Boxes, CalendarDays, ClipboardList, FileText, Receipt, Settings, ShoppingCart,
+    ArrowRight, Boxes, CalendarDays, ClipboardList, FileText, Receipt, Settings, ShoppingCart, UtensilsCrossed,
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Button } from '@/Components/ui/button';
 import { formatMoney } from '@/lib/format';
 import { isNativeApp } from '@/lib/native';
+import { isBusiness, isRestaurant } from '@/lib/plans';
 import { cn } from '@/lib/utils';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function sections(s, isOwner) {
+function sections(s, isOwner, business, restaurant) {
     return [
         {
             title: 'POS', route: 'sales.pos', icon: ShoppingCart, primary: true,
             description: 'Sell, scan barcodes and take payment.',
-            stat: `Today: RM ${formatMoney(s.today_total)} · ${plural(s.today_count, 'sale')}`,
+            stat: business && `Today: RM ${formatMoney(s.today_total)} · ${plural(s.today_count, 'sale')}`,
         },
-        {
+        ...(restaurant ? [{
+            title: 'Tables', route: 'tables.index', icon: UtensilsCrossed,
+            description: 'Your tables and their QR codes.',
+            stat: s.open_tables ? `${s.open_tables} of ${plural(s.tables, 'table')} with an open order` : `${plural(s.tables, 'table')}, all free`,
+        }] : []),
+        ...(business ? [{
             title: 'Sales', route: 'sales.index', icon: Receipt,
             description: 'Cash sales and invoices, reprint or void.',
             stat: `${plural(s.sales_count, 'sale')} recorded`,
@@ -38,7 +44,7 @@ function sections(s, isOwner) {
             title: 'Events', route: 'sales.events.index', icon: CalendarDays,
             description: 'Booths and bazaars with their own report.',
             stat: s.open_events ? `${plural(s.open_events, 'event')} open` : 'No open events',
-        },
+        }] : []),
         {
             title: 'Inventory', route: 'inventory.index', icon: Boxes,
             description: 'Stock, products and suppliers.',
@@ -83,7 +89,7 @@ export default function Home({ stats }) {
                 )}
 
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-                    {sections(stats, company?.is_owner).map((item) => <SectionCard key={item.route} item={item} />)}
+                    {sections(stats, company?.is_owner, isBusiness(company), isRestaurant(company)).map((item) => <SectionCard key={item.route} item={item} />)}
                 </div>
             </div>
         </AuthenticatedLayout>

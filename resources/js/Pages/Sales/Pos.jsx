@@ -4,7 +4,7 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { errorMessage } from '@/lib/notifications';
-import { PosStatus, PrinterChoice, checkout, lock, printReceipt as printSaleReceipt, refreshStock, unlock } from '@/lib/posBackend';
+import { PosStatus, PrinterChoice, checkout, lock, printReceipt as printSaleReceipt, refreshStock, unlock, useOnline } from '@/lib/posBackend';
 import {
     ArrowLeft,
     Banknote,
@@ -24,6 +24,7 @@ import {
     Minus,
     Plus,
     Printer,
+    QrCode,
     Scale,
     ScanBarcode,
     Search,
@@ -32,6 +33,7 @@ import {
     Smartphone,
     Trash2,
     UserRound,
+    UtensilsCrossed,
     X,
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -48,27 +50,45 @@ import BarcodeScannerDialog from '@/Components/sales/BarcodeScannerDialog';
 import { formatDate, formatKg, formatMoney, formatQty, formatUnits, isWeighed, productLabel, wholeUnits } from '@/lib/format';
 import ProductTile from '@/Components/sales/ProductTile';
 import WeightDialog from '@/Components/sales/WeightDialog';
+import TablesDialog from '@/Components/sales/TablesDialog';
 import TodaySalesDialog from '@/Components/sales/TodaySalesDialog';
 import { isAccessCode, isCashier } from '@/lib/roles';
 import { addQuotes, cashRounding, cashTotal, percent, quote, taxRows } from '@/lib/tax';
+import { closePayWindow, preparePayWindow, showPayWindow } from '@/lib/payWindow';
+import { useTables } from '@/lib/useTables';
+import { newUuid } from '@/lib/uuid';
 import { cn } from '@/lib/utils';
+import ChipPayDialog from '@/Components/sales/ChipPayDialog';
 import DuitNowQr from '@/Components/sales/DuitNowQr';
 import BankDetails from '@/Components/sales/BankDetails';
 import { PaymentProofInput, PROOF_METHODS } from '@/Components/sales/PaymentProof';
 
 const CART_KEY = 'soipos.pos.cart';
 const EVENT_KEY = 'soipos.pos.event';
+const CHIP_KEY = 'soipos.pos.chip'; // the payment being waited for, in case the page closes
+const TABLE_KEY = 'soipos.pos.table'; // the restaurant table the cart is for
 const METHOD_ICONS = { Cash: Banknote, Card: CreditCard, 'E-Wallet': Smartphone, 'Bank Transfer': Landmark };
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
+function rememberPayment(id) {
+    try {
+        if (id) window.localStorage.setItem(CHIP_KEY, id);
+        else window.localStorage.removeItem(CHIP_KEY);
+    } catch { /* storage unavailable */ }
+}
+
 function loadCart(key = CART_KEY) {
     try {
         const saved = JSON.parse(window.localStorage.getItem(key) || '[]');
-        return Array.isArray(saved) ? saved.filter((l) => !l.option).map((l) => ({ ...l, key: l.product_id })) : [];
+        return Array.isArray(saved) ? saved.filter((l) => !l.option).map((l) => ({ ...l, key: l.table_items ? l.key : l.product_id })) : [];
     } catch {
         return [];
     }
+}
+
+function loadTable() {
+    try { return JSON.parse(window.localStorage.getItem(TABLE_KEY) || 'null'); } catch { return null; }
 }
 
 /** Suggested cash notes for quick tender: exact, then rounded up to common notes. */
@@ -78,7 +98,7 @@ function cashSuggestions(total) {
     return [...new Set(values.map(round2))].filter((v) => v >= total).slice(0, 5);
 }
 
-export default function Pos({ products = [], categories = [], availableStock = {}, paymentMethods = [], events = [], duitnowQr = null, bankAccount = null, joint = null, tax = {} }) {
+export default function Pos({ products = [], categories = [], availableStock = {}, paymentMethods = [], events = [], duitnowQr = null, chipQr = false, bankAccount = null, joint = null, tax = {}, business = true, restaurant = false }) {
     const { auth, seller } = usePage().props;
     const posOnly = isCashier(auth.user);
     const [todayOpen, setTodayOpen] = useState(false);
@@ -92,6 +112,11 @@ export default function Pos({ products = [], categories = [], availableStock = {
     const storeById = useMemo(() => Object.fromEntries((joint?.stores ?? []).map((st) => [st.id, st])), [joint]);
     const [storeFilter, setStoreFilter] = useState('all');
     const [cart, setCart] = useState(() => loadCart(cartKey));
+    // Restaurant: { id, name, mode }. 'order' sends the cart to the table without payment, 'bill' takes payment for it.
+    const [table, setTable] = useState(() => (restaurant && !joint ? loadTable() : null));
+    const ordering = table?.mode === 'order';
+    const [tablesOpen, setTablesOpen] = useState(false);
+    const sentOrder = useRef({ key: '', batch: '' });
     const [customer, setCustomer] = useState({ name: '', company: '', phone: '', email: '', address: '' });
     const [docType, setDocType] = useState('receipt'); // receipt | invoice
     const [payLater, setPayLater] = useState(false);
@@ -107,6 +132,11 @@ export default function Pos({ products = [], categories = [], availableStock = {
     const [notice, setNotice] = useState('');
     const [processing, setProcessing] = useState(false);
     const [completed, setCompleted] = useState(null);
+    const [payment, setPayment] = useState(null); // a DuitNow QR being paid through CHIP
+    const [paidOtherwise, setPaidOtherwise] = useState(false); // an e-wallet without CHIP, e.g. the printed QR
+    const online = useOnline();
+    const tables = useTables(restaurant && !joint && online);
+    const toServe = (tables.tables ?? []).reduce((n, t) => n + t.to_serve, 0);
     const [mobileCartOpen, setMobileCartOpen] = useState(false);
     // ?collect=<order id> (from a pre-order session page) opens the collect dialog on that order.
     const [collectOrderId, setCollectOrderId] = useState(() => new URLSearchParams(window.location.search).get('collect'));
@@ -132,7 +162,12 @@ export default function Pos({ products = [], categories = [], availableStock = {
         // Once paid, do not bring the cart back if the page is closed before "New sale".
         const paid = completed && !completed.fromPreorder;
         try { window.localStorage.setItem(cartKey, JSON.stringify(paid ? [] : cart)); } catch { /* storage unavailable */ }
-    }, [cart, completed]);
+        if (joint) return;
+        try {
+            if (table && !paid) window.localStorage.setItem(TABLE_KEY, JSON.stringify(table));
+            else window.localStorage.removeItem(TABLE_KEY);
+        } catch { /* storage unavailable */ }
+    }, [cart, completed, table]);
 
     useEffect(() => {
         if (!notice) return undefined;
@@ -243,6 +278,10 @@ export default function Pos({ products = [], categories = [], availableStock = {
             setNotice(`Only ${line.weighed ? `${formatKg(available)} kg` : formatUnits(available)} left in stock.`);
             q = available;
         }
+        if (line.table_quantity && q < line.table_quantity) {
+            setNotice('This is what the table ordered. To charge less, take it off in Tables.');
+            q = line.table_quantity;
+        }
         setCart((current) => current.map((l) => (l.key === key ? { ...l, quantity: q } : l)));
     };
 
@@ -252,8 +291,11 @@ export default function Pos({ products = [], categories = [], availableStock = {
 
     const removeLine = (key) => setCart((current) => current.filter((l) => l.key !== key));
 
+    const setNote = (key, note) => setCart((current) => current.map((l) => (l.key === key ? { ...l, note } : l)));
+
     const resetSale = () => {
         setCart([]);
+        setTable(null);
         setCustomer({ name: '', company: '', phone: '', email: '', address: '' });
         setDocType('receipt');
         setPayLater(false);
@@ -265,6 +307,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
         setTendered('');
         setReference('');
         setProof(null);
+        setPaidOtherwise(false);
         setErrors([]);
         setCompleted(null);
         setTimeout(() => searchRef.current?.focus(), 50);
@@ -285,54 +328,165 @@ export default function Pos({ products = [], categories = [], availableStock = {
         ? joint.stores.map((st) => ({ ...st, quote: quoteOf(cart.filter((l) => l.store_id === st.id)) })).filter((st) => st.quote.total > 0)
         : [];
     const sums = joint ? addQuotes(storeTotals.map((st) => st.quote)) : quoteOf(cart);
-    const isInvoice = docType === 'invoice';
+    const isInvoice = docType === 'invoice' && !ordering;
     const isCash = !payLater && method === 'Cash';
+    const canUseChip = chipQr && online && !joint && !payLater && method === 'E-Wallet';
+    const isChip = canUseChip && !paidOtherwise;
     const rounding = isCash ? cashRounding(sums.total) : 0;
     const total = isCash ? cashTotal(sums.total) : sums.total;
     const paid = payLater ? 0 : isCash ? Number(tendered || 0) : total;
     const change = round2(paid - total);
     const itemCount = cart.reduce((sum, l) => sum + (l.weighed ? 1 : Number(l.quantity || 0)), 0); // a weighed line counts as one item
     const validLines = cart.filter((l) => Number(l.quantity) > 0);
-    const canCharge = validLines.length > 0 && !processing
-        && (payLater || !isCash || paid >= total) && (!isInvoice || customer.name.trim() !== '');
+    const canCharge = validLines.length > 0 && !processing && !payment && !completed
+        && (ordering || payLater || !isCash || paid >= total) && (!isInvoice || customer.name.trim() !== '');
 
     /* ---------- checkout ---------- */
 
+    const finish = (sale) => {
+        if (table) tables.reload();
+        setCompleted(sale);
+        toast.success(`${sale.document_type === 'invoice' ? 'Invoice' : 'Sale'} ${sale.receipt_no} saved${sale.offline ? ' on this device' : ''}.`);
+        setMobileCartOpen(false);
+        refreshStock();
+    };
+
+    const refused = (error) => {
+        const bag = error.response?.data?.errors;
+        setErrors(bag ? [...new Set(Object.values(bag).flat())] : [errorMessage(error)]);
+        toast.error('Sale not saved', { description: errorMessage(error) });
+    };
+
+    // The page was closed while a customer was paying: go on waiting, or show the sale it became.
+    useEffect(() => {
+        let id = null;
+        try { id = window.localStorage.getItem(CHIP_KEY); } catch { /* storage unavailable */ }
+        if (!id || joint) return;
+        axios.get(route('pos.chip.show', id)).then(({ data }) => {
+            if (data.payment.sale) paymentDone(data.payment.sale);
+            else if (['pending', 'paid'].includes(data.payment.status)) setPayment(data.payment);
+            else rememberPayment(null);
+        }).catch((error) => { if (error.response?.status === 404) rememberPayment(null); });
+    }, []);
+
+    const paymentDone = (sale) => {
+        rememberPayment(null);
+        setPayment(null);
+        finish(sale);
+    };
+
+    /** Ask CHIP for a DuitNow QR of this total. The sale is saved by the server once it is paid. */
+    const chargeChip = async (payload) => {
+        try {
+            const { data } = await axios.post(route('pos.chip.store'), payload, { timeout: 30000 });
+            rememberPayment(data.payment.id);
+            setMobileCartOpen(false);
+            setPayment(data.payment);
+            showPayWindow(data.payment.checkout_url).catch(() => {}); // the dialog has a button for it too
+        } catch (error) {
+            closePayWindow();
+            refused(error);
+        } finally {
+            setProcessing(false);
+        }
+    };
+
+    /* ---------- restaurant tables ---------- */
+
+    const orderFor = (t) => {
+        if (table?.mode === 'bill') setCart([]); // that was another table's bill
+        setTable({ id: t.id, name: t.name, mode: 'order' });
+        setTablesOpen(false);
+        setErrors([]);
+    };
+
+    /** Load what the table ordered into the cart, to take payment like any sale. */
+    const billFor = async (t) => {
+        if (cart.length && table?.mode !== 'bill' && !(await confirmDialog({ title: 'Replace the cart?', description: `The cart has items that are not saved. They are removed to take payment for table ${t.name}.`, confirmLabel: 'Replace' }))) return;
+        const lines = new Map();
+        t.items.forEach((i) => {
+            const key = `table:${i.product_id}:${i.unit_price}`;
+            const line = lines.get(key) ?? { key, product_id: i.product_id, name: i.name, unit_price: i.unit_price, weighed: products.some((p) => p.id === i.product_id && isWeighed(p)), quantity: 0, table_items: [] };
+            line.quantity = Math.round((line.quantity + i.quantity) * 1000) / 1000;
+            line.table_quantity = line.quantity;
+            line.table_items.push(i.id);
+            lines.set(key, line);
+        });
+        resetSale();
+        setCart([...lines.values()]);
+        setTable({ id: t.id, name: t.name, mode: 'bill' });
+        setTablesOpen(false);
+        if (window.matchMedia('(max-width: 1023px)').matches) setMobileCartOpen(true);
+    };
+
+    const leaveTable = () => {
+        if (table?.mode === 'bill') resetSale(); // the order stays open on the table
+        else setTable(null);
+    };
+
+    const sendOrder = async () => {
+        const items = validLines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: Number(l.unit_price || 0), note: l.note || null }));
+        const key = JSON.stringify([table.id, items]);
+        if (sentOrder.current.key !== key) sentOrder.current = { key, batch: newUuid() }; // same order again after no answer: saved once
+        try {
+            await axios.post(route('pos.tables.order', table.id), { batch: sentOrder.current.batch, items }, { timeout: 20000 });
+            sentOrder.current = { key: '', batch: '' };
+            toast.success(`Order sent to table ${table.name}.`);
+            setMobileCartOpen(false);
+            resetSale();
+            tables.reload();
+        } catch (error) {
+            const bag = error.response?.data?.errors;
+            setErrors(bag ? [...new Set(Object.values(bag).flat())] : [errorMessage(error)]);
+            toast.error('Order not sent', { description: errorMessage(error) });
+        } finally {
+            setProcessing(false);
+        }
+    };
+
     const charge = async () => {
         if (!canCharge) return;
+        if (ordering) {
+            setProcessing(true);
+            setErrors([]);
+            await sendOrder();
+            return;
+        }
+        if (isChip) preparePayWindow();
         setProcessing(true);
         setErrors([]);
         if (joint) {
             await chargeJoint();
             return;
         }
+        const payload = {
+            document_type: docType,
+            sales_event_id: activeEvent?.id || null,
+            customer_name: customer.name || null,
+            customer_phone: customer.phone || null,
+            customer_company: isInvoice ? customer.company || null : null,
+            customer_email: isInvoice ? customer.email || null : null,
+            customer_address: isInvoice ? customer.address || null : null,
+            pay_later: payLater,
+            items: validLines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: Number(l.unit_price || 0) })),
+            table_item_ids: validLines.flatMap((l) => l.table_items ?? []),
+            notes: table ? `Table ${table.name}` : null,
+            discount,
+            service_charge: sums.serviceCharge > 0,
+            expected_total: total,
+            payment_method: payLater ? null : method,
+            payment_reference: reference || null,
+            amount_tendered: isCash ? paid : null,
+        };
+        if (isChip) {
+            await chargeChip(payload);
+            return;
+        }
         try {
             const proofFile = !payLater && PROOF_METHODS.includes(method) ? proof : null;
-            const sale = await checkout({
-                document_type: docType,
-                sales_event_id: activeEvent?.id || null,
-                customer_name: customer.name || null,
-                customer_phone: customer.phone || null,
-                customer_company: isInvoice ? customer.company || null : null,
-                customer_email: isInvoice ? customer.email || null : null,
-                customer_address: isInvoice ? customer.address || null : null,
-                pay_later: payLater,
-                items: validLines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: Number(l.unit_price || 0) })),
-                discount,
-                service_charge: sums.serviceCharge > 0,
-                expected_total: total,
-                payment_method: payLater ? null : method,
-                payment_reference: reference || null,
-                amount_tendered: isCash ? paid : null,
-            }, proofFile);
-            setCompleted(sale);
-            toast.success(`${sale.document_type === 'invoice' ? 'Invoice' : 'Sale'} ${sale.receipt_no} saved${sale.offline ? ' on this device' : ''}.`);
-            setMobileCartOpen(false);
-            refreshStock();
+            finish(await checkout(payload, proofFile));
         } catch (error) {
-            const bag = error.response?.data?.errors;
-            setErrors(bag ? [...new Set(Object.values(bag).flat())] : [errorMessage(error)]);
-            toast.error('Sale not saved', { description: errorMessage(error) });
+            refused(error);
         } finally {
             setProcessing(false);
         }
@@ -408,7 +562,10 @@ export default function Pos({ products = [], categories = [], availableStock = {
             setQuantity={setQuantity}
             setPrice={setPrice}
             removeLine={removeLine}
-            clear={() => setCart([])}
+            clear={() => (table?.mode === 'bill' ? resetSale() : setCart([]))}
+            table={table}
+            leaveTable={leaveTable}
+            setNote={setNote}
             customer={customer}
             activeEvent={activeEvent}
             seller={seller}
@@ -435,6 +592,9 @@ export default function Pos({ products = [], categories = [], availableStock = {
             itemCount={itemCount}
             paymentMethods={paymentMethods}
             duitnowQr={duitnowQr}
+            canUseChip={canUseChip}
+            isChip={isChip}
+            setPaidOtherwise={setPaidOtherwise}
             bankAccount={bankAccount}
             method={method}
             setMethod={setMethod}
@@ -465,9 +625,9 @@ export default function Pos({ products = [], categories = [], availableStock = {
                 {/* Products */}
                 <section className="flex min-h-0 min-w-0 flex-col gap-3 px-3 pt-3 pb-safe-pos sm:gap-4 sm:px-4 sm:pt-4 lg:pb-4">
                     <PosStatus />
-                    {/* One row on every screen: search (with camera inside) + 3 icon buttons on phones. */}
-                    <div className="flex gap-2 [&>a]:shrink-0 [&>button]:shrink-0 max-sm:[&>a]:w-11 max-sm:[&>a]:px-0 max-sm:[&>button]:w-11 max-sm:[&>button]:px-0">
-                        <div className="relative min-w-0 flex-1">
+                    {/* One row on every screen: search (with camera inside) + 3 icon buttons on phones. Restaurants have one more, so theirs go below the search. */}
+                    <div className={cn('flex gap-2 [&>a]:shrink-0 [&>button]:shrink-0 max-sm:[&>a]:w-11 max-sm:[&>a]:px-0 max-sm:[&>button]:w-11 max-sm:[&>button]:px-0', restaurant && 'max-sm:flex-wrap max-sm:[&>a]:flex-1 max-sm:[&>button]:flex-1')}>
+                        <div className={cn('relative min-w-0 flex-1', restaurant && 'max-sm:basis-full')}>
                             <ScanBarcode className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                             <Input
                                 ref={searchRef}
@@ -498,14 +658,21 @@ export default function Pos({ products = [], categories = [], availableStock = {
                             </Button>
                         ) : (
                             <>
-                                <SessionPicker posOnly={posOnly} events={events} value={activeEvent?.id || ''} onChange={setEventId} />
-                                <Button variant="outline" className="h-11" onClick={() => { setCollectOrderId(null); setCollectOpen(true); }}>
+                                {restaurant && (
+                                    <Button variant={toServe ? 'default' : 'outline'} className="relative h-11" onClick={() => { setTablesOpen(true); tables.reload(); }} title="Tables" aria-label={toServe ? `Tables, ${toServe} items to serve` : 'Tables'}>
+                                        <UtensilsCrossed />
+                                        <span className="hidden sm:inline">Tables</span>
+                                        {toServe > 0 && <span className="rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary max-sm:absolute max-sm:-right-1 max-sm:-top-1 max-sm:border max-sm:border-primary">{toServe}</span>}
+                                    </Button>
+                                )}
+                                {business && <SessionPicker posOnly={posOnly} events={events} value={activeEvent?.id || ''} onChange={setEventId} />}
+                                {business && <Button variant="outline" className="h-11" onClick={() => { setCollectOrderId(null); setCollectOpen(true); }}>
                                     <PackageCheck />
                                     <span className="hidden sm:inline">Collect pre-order</span>
-                                </Button>
+                                </Button>}
                             </>
                         )}
-                        {posOnly ? (
+                        {posOnly || !business ? (
                             <Button variant="outline" className="h-11" onClick={() => setTodayOpen(true)} title="Today's sales">
                                 <History />
                                 <span className="hidden sm:inline">Sales</span>
@@ -636,12 +803,14 @@ export default function Pos({ products = [], categories = [], availableStock = {
                 />
             )}
 
-            {posOnly && <TodaySalesDialog open={todayOpen} onOpenChange={setTodayOpen} />}
+            {(posOnly || !business) && <TodaySalesDialog open={todayOpen} onOpenChange={setTodayOpen} />}
+
+            {restaurant && !joint && <TablesDialog open={tablesOpen} onOpenChange={setTablesOpen} tables={tables.tables} error={tables.error} reload={tables.reload} onOrder={orderFor} onBill={billFor} />}
 
             <BarcodeScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} onDetected={onScanned} />
 
             <CollectPreorderDialog
-                open={collectOpen}
+                open={business && collectOpen}
                 onOpenChange={(o) => {
                     setCollectOpen(o);
                     if (!o && collectOrderId) {
@@ -664,6 +833,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
             />
 
             {/* After a pre-order collection keep whatever is in the cart. */}
+            {payment && <ChipPayDialog key={payment.id} payment={payment} onPaid={paymentDone} onEnd={() => { rememberPayment(null); setPayment(null); }} />}
             <CompletedDialog sale={completed} onNewSale={completed?.fromPreorder ? () => setCompleted(null) : resetSale} />
         </AuthenticatedLayout>
     );
@@ -728,9 +898,10 @@ function CartPanel(props) {
         customer, setCustomer, activeEvent, seller, showCustomer, setShowCustomer, docType, setDocType, payLater, setPayLater,
         discountValue, setDiscountValue, discountMode, setDiscountMode,
         subtotal, discount, total, itemCount, tax, sums, rounding, byStore, serviceCharge, setServiceCharge,
-        paymentMethods, duitnowQr, bankAccount, method, setMethod, tendered, setTendered, reference, setReference, proof, setProof,
-        change, isCash, paid, errors, processing, canCharge, charge, joint, storeById, onClose, reweigh,
+        paymentMethods, canUseChip, isChip, setPaidOtherwise, duitnowQr, bankAccount, method, setMethod, tendered, setTendered, reference, setReference, proof, setProof,
+        change, isCash, paid, errors, processing, canCharge, charge, joint, storeById, onClose, reweigh, table, leaveTable, setNote,
     } = props;
+    const ordering = table?.mode === 'order';
 
     // Clearing a full cart by accident is costly: ask first.
     const confirmClear = async () => {
@@ -823,6 +994,7 @@ function CartPanel(props) {
                                 {formatMoney(Number(line.quantity || 0) * Number(line.unit_price || 0))}
                             </span>
                         </div>
+                        {ordering && <Input value={line.note ?? ''} maxLength={200} onChange={(e) => setNote(line.key, e.target.value)} placeholder="Note, e.g. less spicy" className="h-8 text-sm" aria-label={`Note for ${line.name}`} />}
                     </li>
                 ))}
             </ul>
@@ -841,7 +1013,7 @@ function CartPanel(props) {
                 )}
                 <div className="min-w-0 flex-1">
                     <h2 className="flex items-center gap-2 font-semibold">
-                        Current sale
+                        {table ? `Table ${table.name}` : 'Current sale'}
                         {activeEvent && (
                             <Badge variant="outline" className="max-w-40 truncate font-normal" title={activeEvent.name}>
                                 <CalendarDays className="mr-1 h-3 w-3 shrink-0" />
@@ -869,9 +1041,16 @@ function CartPanel(props) {
                 </div>
             </div>
 
-            {(showCustomer || docType === 'invoice') && (
+            {table && (
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b bg-primary/10 px-4 py-2 text-sm text-primary">
+                    <span className="font-medium">{ordering ? 'Taking an order. Payment comes later.' : 'Bill. Items you remove here stay unpaid on the table.'}</span>
+                    <button type="button" onClick={leaveTable} className="shrink-0 underline underline-offset-4">{ordering ? 'Not for a table' : 'Close bill'}</button>
+                </div>
+            )}
+
+            {!ordering && (showCustomer || docType === 'invoice') && (
                 <div className="shrink-0 space-y-2 border-b bg-muted/40 px-4 py-3">
-                    <div className={cn('grid grid-cols-2 rounded-md border bg-background p-0.5 text-xs', joint && 'hidden')}>
+                    <div className={cn('grid grid-cols-2 rounded-md border bg-background p-0.5 text-xs', (joint || !business) && 'hidden')}>
                         {[['receipt', 'Cash sale'], ['invoice', 'Issue invoice']].map(([key, label]) => (
                             <button
                                 key={key}
@@ -977,7 +1156,13 @@ function CartPanel(props) {
             )}
 
             <div className="flex min-h-0 shrink flex-col border-t bg-muted/30">
-            <div className="min-h-0 space-y-4 overflow-y-auto p-4 pb-3">
+            {ordering && (
+                <div className="space-y-3 p-4 pb-3">
+                    <div className="flex items-baseline justify-between"><span className="font-semibold">This order</span><span className="text-2xl font-bold tabular-nums">RM {formatMoney(subtotal)}</span></div>
+                    {errors.length > 0 && <Alert variant="destructive" className="py-2"><AlertDescription>{errors.map((e) => <div key={e}>{e}</div>)}</AlertDescription></Alert>}
+                </div>
+            )}
+            <div className={cn('min-h-0 space-y-4 overflow-y-auto p-4 pb-3', ordering && 'hidden')}>
                 <div className="space-y-1.5 text-sm">
                     <div className="flex justify-between">
                         <span className="text-muted-foreground">Subtotal</span>
@@ -1110,8 +1295,18 @@ function CartPanel(props) {
                             </span>
                         </div>
                     </div>
+                ) : isChip ? (
+                    <div className="flex items-start gap-3 rounded-md border bg-background p-3 text-sm">
+                        <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                        <div className="space-y-1">
+                            <p className="font-medium">DuitNow QR for RM {formatMoney(total)}</p>
+                            <p className="text-xs text-muted-foreground">Press the button below to show it. The sale completes by itself once the payment is confirmed.</p>
+                            <button type="button" className="text-xs underline underline-offset-4" onClick={() => setPaidOtherwise(true)}>Paid with another QR or e-wallet</button>
+                        </div>
+                    </div>
                 ) : (
                     <div className="space-y-2">
+                        {canUseChip && <button type="button" className="text-xs underline underline-offset-4" onClick={() => setPaidOtherwise(false)}>Use the automatic DuitNow QR instead</button>}
                         {method === 'E-Wallet' && <DuitNowQr qr={duitnowQr} total={total} />}
                         {method === 'Bank Transfer' && <BankDetails account={bankAccount} total={total} />}
                         <Label htmlFor="reference" className="text-xs text-muted-foreground">Reference (optional)</Label>
@@ -1138,7 +1333,7 @@ function CartPanel(props) {
             <div className="shrink-0 px-4 pb-4">
                 <Button className="h-12 w-full text-base" onClick={charge} disabled={!canCharge}>
                     {processing ? <><Loader2 className="animate-spin" />Processing…</>
-                        : payLater ? `Issue invoice RM ${formatMoney(total)}` : `Charge RM ${formatMoney(total)}`}
+                        : ordering ? `Send order to table ${table.name}` : payLater ? `Issue invoice RM ${formatMoney(total)}` : isChip ? `Show QR for RM ${formatMoney(total)}` : `Charge RM ${formatMoney(total)}`}
                     <kbd className="ml-1 hidden rounded border border-primary-foreground/30 px-1 text-[10px] font-normal opacity-70 sm:inline">F9</kbd>
                 </Button>
             </div>

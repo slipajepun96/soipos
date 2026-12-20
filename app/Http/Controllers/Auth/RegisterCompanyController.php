@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\PlatformSetting;
 use App\Services\BillingService;
 use App\Support\NativeApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,10 +25,13 @@ class RegisterCompanyController extends Controller
         }
 
         return Inertia::render('Auth/Register', [
+            'plan' => $request->query('plan') === 'essential' ? 'essential' : 'business',
             'trialDays' => (int) PlatformSetting::number('trial_days'),
             'pricing' => [
                 'base_price' => PlatformSetting::number('base_price'),
                 'extra_store_price' => PlatformSetting::number('extra_store_price'),
+                'essential_product_limit' => (int) PlatformSetting::number('essential_product_limit'),
+                'business_store_limit' => (int) PlatformSetting::number('business_store_limit'),
                 'currency' => config('billing.currency'),
             ],
         ]);
@@ -36,6 +41,7 @@ class RegisterCompanyController extends Controller
     {
         $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
         $data = $request->validate([
+            'plan' => ['nullable', Rule::in(Company::PLANS)],
             'company_name' => ['required', 'string', 'max:255'],
             'store_name' => ['required', 'string', 'max:255'],
             'name' => ['required', 'string', 'max:255'],
@@ -53,7 +59,7 @@ class RegisterCompanyController extends Controller
             'name' => trim($data['name']),
             'email' => $data['email'],
             'password' => $data['password'],
-        ]);
+        ], $data['plan'] ?? 'business');
 
         Auth::login($user);
         $request->session()->regenerate();
@@ -62,6 +68,6 @@ class RegisterCompanyController extends Controller
 
         $trial = $company->trial_ends_at?->format('j M Y');
 
-        return redirect()->route('setup.show')->with(['type' => 'success', 'message' => "Welcome to SoiPOS! {$company->name} is ready".($trial ? ", free until {$trial}." : '.')]);
+        return redirect()->route('onboarding.show')->with(['type' => 'success', 'message' => "Welcome to SoiPOS! {$company->name} is ready".($trial ? ", free until {$trial}." : '.')]);
     }
 }

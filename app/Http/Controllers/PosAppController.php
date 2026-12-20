@@ -62,6 +62,8 @@ class PosAppController extends Controller
             'store' => Store::find(CurrentStore::id())->only(['id', 'name', 'code']),
             'company' => [
                 'is_owner' => $user->isOwner(),
+                'plan' => Company::find(CurrentCompany::id())?->plan,
+                'business_type' => Company::find(CurrentCompany::id())?->business_type,
                 'store_count' => $user->availableStores()->count(),
             ],
             'shop' => collect(Setting::store())->only(['store_name', 'company_name', 'company_reg_no', 'address', 'phone', 'email', 'receipt_footer']),
@@ -93,7 +95,7 @@ class PosAppController extends Controller
         $offline = $request->boolean('offline');
         abort_unless($offline || PosLock::hasSeller(), 423, 'Scan your code again to continue.');
         $data = $request->validate([
-            ...SaleService::rules($offline),
+            ...SaleService::rules($offline, $request->filled('table_item_ids')),
             'client_uuid' => ['required', 'uuid'],
             'offline' => ['boolean'],
             ...($offline ? [

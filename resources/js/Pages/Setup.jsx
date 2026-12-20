@@ -11,6 +11,7 @@ import { Input } from '@/Components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/Components/ui/select';
 import { formatMoney, productLabel } from '@/lib/format';
 import { scrollPageToTop } from '@/lib/navigation';
+import { isRestaurant } from '@/lib/plans';
 import { cn } from '@/lib/utils';
 
 const STEPS = ['Add a category', 'Add a product', 'Practise a sale'];
@@ -156,6 +157,7 @@ function CategoryStep({ categories, onNext }) {
 }
 
 function ProductStep({ categories, products, onBack, onNext }) {
+    const restaurant = isRestaurant(usePage().props.company);
     const form = useForm({
         product_name: '',
         product_category_id: categories[0]?.id ?? '',
@@ -163,7 +165,7 @@ function ProductStep({ categories, products, onBack, onNext }) {
         product_num_of_measure: '1',
         product_unit: 'Unit',
         product_price: '',
-        track_stock: true,
+        track_stock: !restaurant, // food is made to order
         opening_stock: '',
         unit_cost: '',
         product_low_stock_limit: '5',

@@ -12,8 +12,10 @@ use Illuminate\Support\Facades\DB;
 class PlatformSetting
 {
     public const DEFAULTS = [
-        'base_price' => '0',            // per month, includes the first store
-        'extra_store_price' => '0',     // per month, for each open store after the first
+        'base_price' => '0',            // Business plan, per month (Essential is free)
+        'extra_store_price' => '0',     // Business plan, per month for each open store after the first; 0 = one flat price
+        'essential_product_limit' => '30', // active products an Essential company may have
+        'business_store_limit' => '3',       // open stores a Business company may have
         'trial_days' => '7',
         'grace_days' => '7',            // unpaid this long after the due date -> blocked
         'renewal_notice_days' => '7',   // the next month's bill is issued this many days early
@@ -27,6 +29,9 @@ class PlatformSetting
         'operator_address' => null,
         'contact_email' => null,
         'contact_phone' => null,
+        // Where to get the phone app. Empty = the homepage says "Coming soon".
+        'app_store_url' => null,
+        'google_play_url' => null,
     ];
 
     /** Business details for public pages. */

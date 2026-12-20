@@ -59,6 +59,7 @@ export default function Companies({ companies, totals, currency }) {
                             <div className="min-w-0 flex-1 basis-60">
                                 <p className="flex flex-wrap items-center gap-2 font-medium">
                                     {c.name}
+                                    <Badge variant="outline">{c.plan === 'business' ? 'Business' : 'Essential'}</Badge>
                                     <SubscriptionBadge status={c.subscription.status} />
                                     {c.proofs_waiting > 0 && <Badge variant="outline" className="border-amber-300 text-amber-900">Slip to check</Badge>}
                                 </p>

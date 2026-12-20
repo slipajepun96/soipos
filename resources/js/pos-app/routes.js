@@ -5,6 +5,13 @@ export const POS_PAGE = '/index.html?pos';
 
 const API_ROUTES = {
     'pos.sales': '/sales',
+    'pos.tables.index': '/tables',
+    'pos.tables.order': '/tables/:/order',
+    'pos.tables.serve': '/table-items/:/serve',
+    'pos.tables.remove': '/table-items/:/remove',
+    'pos.chip.store': '/chip',
+    'pos.chip.show': '/chip/:',
+    'pos.chip.cancel': '/chip/:/cancel',
     'pos.preorders.search': '/preorders',
     'pos.preorders.show': '/preorders/:',
     'pos.preorders.collect': '/preorders/:/collect',
@@ -25,6 +32,7 @@ const WEB_ROUTES = {
     'sales.events.index': '/sales/events',
     'sales.events.show': '/sales/events/:',
     'sales.events.jointPos': '/sales/events/:/joint-pos',
+    'tables.index': '/tables',
     'inventory.index': '/inventory',
     'store.choose': '/choose-store',
     'profile.edit': '/profile',

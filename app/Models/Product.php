@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Support\CurrentCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Notifications\Notifiable;
@@ -46,6 +47,15 @@ class Product extends Model
 
     /** false = sold without keeping stock (no stock checks, no stock documents). */
     protected $casts = ['track_stock' => 'boolean', 'is_bundle' => 'boolean', 'tax_rate' => 'float'];
+
+    /** Stops adding a product when the company's plan is full. Deactivated products do not count. */
+    public static function assertPlanHasRoom(): void
+    {
+        $limit = Company::find(CurrentCompany::id())?->productLimit();
+        if ($limit !== null && static::where('is_active', '1')->count() >= $limit) {
+            throw ValidationException::withMessages(['product_name' => "Your plan allows {$limit} products. Deactivate or delete one to add another."]);
+        }
+    }
 
     /** Only products whose stock is kept. */
     public function scopeStocked($query)

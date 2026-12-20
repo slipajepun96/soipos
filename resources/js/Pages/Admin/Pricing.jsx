@@ -5,13 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
 import { Textarea } from '@/Components/ui/textarea';
-import { formatMoney } from '@/lib/format';
 
 /** Master admin: subscription prices, trial, grace days, and where customers transfer money. */
 export default function Pricing({ settings, currency, gateway }) {
     const form = useForm({
         base_price: settings.base_price ?? '0',
         extra_store_price: settings.extra_store_price ?? '0',
+        essential_product_limit: settings.essential_product_limit ?? '30',
+        business_store_limit: settings.business_store_limit ?? '3',
         trial_days: settings.trial_days ?? '7',
         grace_days: settings.grace_days ?? '7',
         renewal_notice_days: settings.renewal_notice_days ?? '7',
@@ -24,6 +25,8 @@ export default function Pricing({ settings, currency, gateway }) {
         operator_address: settings.operator_address ?? '',
         contact_email: settings.contact_email ?? '',
         contact_phone: settings.contact_phone ?? '',
+        app_store_url: settings.app_store_url ?? '',
+        google_play_url: settings.google_play_url ?? '',
     });
     const submit = (e) => { e.preventDefault(); form.put(route('admin.pricing.update'), { preserveScroll: true }); };
     const field = (key, label, props = {}, hint = null) => (
@@ -34,7 +37,6 @@ export default function Pricing({ settings, currency, gateway }) {
             {form.errors[key] && <p className="text-sm text-destructive">{form.errors[key]}</p>}
         </div>
     );
-    const example = (stores) => Number(form.data.base_price || 0) + Number(form.data.extra_store_price || 0) * Math.max(0, stores - 1);
 
     return (
         <AdminLayout title="Pricing">
@@ -42,13 +44,12 @@ export default function Pricing({ settings, currency, gateway }) {
                 <Card>
                     <CardHeader className="pb-2"><CardTitle className="text-base">Subscription</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="grid grid-cols-2 gap-3">
-                            {field('base_price', `Monthly price (${currency})`, { type: 'number', step: '0.01', min: '0' }, 'Includes the first store.')}
-                            {field('extra_store_price', `Each extra store (${currency})`, { type: 'number', step: '0.01', min: '0' }, 'Per month, per open store.')}
+                        {field('essential_product_limit', 'Essential product limit', { type: 'number', min: '1' }, 'Essential is free, for 1 store. Deactivated products do not count.')}
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            {field('base_price', `Business per month (${currency})`, { type: 'number', step: '0.01', min: '0' }, 'All features.')}
+                            {field('business_store_limit', 'Business store limit', { type: 'number', min: '1' }, 'Open stores per company.')}
+                            {field('extra_store_price', `Each extra store (${currency})`, { type: 'number', step: '0.01', min: '0' }, '0 = one flat price.')}
                         </div>
-                        <p className="rounded-md bg-muted p-3 text-sm">
-                            1 store: {currency} {formatMoney(example(1))} · 2 stores: {currency} {formatMoney(example(2))} · 5 stores: {currency} {formatMoney(example(5))} per month
-                        </p>
                         <div className="grid grid-cols-3 gap-3">
                             {field('trial_days', 'Free trial (days)', { type: 'number', min: '0' })}
                             {field('grace_days', 'Grace (days)', { type: 'number', min: '0' })}
@@ -56,7 +57,7 @@ export default function Pricing({ settings, currency, gateway }) {
                         </div>
                         <p className="text-xs text-muted-foreground">
                             The next month's bill is issued "bill early" days before the paid month or trial ends. Unpaid this many grace days after it is due, the company is locked until it pays.
-                            New prices apply to bills not yet paid and to all future bills. A store added mid-month is billed for the days left in the paid month.
+                            New prices apply to bills not yet paid and to all future bills. Companies already over a limit keep what they have but cannot add more.
                         </p>
                     </CardContent>
                 </Card>
@@ -92,6 +93,17 @@ export default function Pricing({ settings, currency, gateway }) {
                             <Label htmlFor="operator_address">Business address</Label>
                             <Textarea id="operator_address" rows={2} value={form.data.operator_address} onChange={(e) => form.setData('operator_address', e.target.value)} />
                             {form.errors.operator_address && <p className="text-sm text-destructive">{form.errors.operator_address}</p>}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="lg:col-span-2">
+                    <CardHeader className="pb-2"><CardTitle className="text-base">Phone app</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <p className="text-sm text-muted-foreground">Links behind the store buttons on the homepage. While a link is empty, its button says "Coming soon".</p>
+                        <div className="grid gap-4 md:grid-cols-2">
+                            {field('app_store_url', 'App Store link', { type: 'url', placeholder: 'https://apps.apple.com/…' })}
+                            {field('google_play_url', 'Google Play link', { type: 'url', placeholder: 'https://play.google.com/…' })}
                         </div>
                     </CardContent>
                 </Card>
