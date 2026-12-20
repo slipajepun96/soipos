@@ -28,7 +28,7 @@ export default function TablesDialog({ open, onOpenChange, tables, error, reload
                         </DialogHeader>
                         {error && <p role="status" className="text-sm text-destructive">{error}</p>}
                         {!tables ? !error && <Loader2 className="mx-auto my-10 h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" />
-                            : tables.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">No tables yet. A manager can add them on the Tables page.</p> : (
+                            : tables.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">No tables yet. A manager can add them in Settings, under Tables.</p> : (
                                 <div className="-mx-2 grid min-h-0 grid-cols-2 gap-3 overflow-y-auto px-2 pb-1 sm:grid-cols-4">
                                     {tables.map((t) => <Tile key={t.id} table={t} onClick={() => setOpenId(t.id)} />)}
                                 </div>

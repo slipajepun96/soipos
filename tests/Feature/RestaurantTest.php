@@ -115,7 +115,6 @@ class RestaurantTest extends TestCase
         $this->open(3);
         $this->pos()->get(route('onboarding.show'))->assertRedirect(route('dashboard'));
         $this->pos()->get(route('tables.index'))->assertInertia(fn ($p) => $p->component('Tables')->has('tables', 3));
-        $this->pos()->get(route('dashboard'))->assertInertia(fn ($p) => $p->where('stats.tables', 3)->where('stats.open_tables', 0));
     }
 
     public function test_a_shop_has_no_tables(): void

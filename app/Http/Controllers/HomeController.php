@@ -3,14 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Company;
-use App\Models\DiningTable;
 use App\Models\Preorder;
 use App\Models\PreorderSession;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SalesEvent;
 use App\Models\Supplier;
-use App\Models\TableOrder;
 use App\Services\StockLedger;
 use App\Support\CurrentCompany;
 use Illuminate\Http\Request;
@@ -52,7 +50,6 @@ class HomeController extends Controller
                     'unpaid_total' => round((float) (clone $unpaid)->sum('balance_due'), 2),
                     'open_events' => SalesEvent::where('status', 'open')->count(),
                 ] : []), // Essential has no sales figures
-                ...($company?->isRestaurant() ? ['tables' => DiningTable::count(), 'open_tables' => TableOrder::where('status', 'open')->count()] : []),
                 'products' => $products->count(),
                 'low_stock' => $lowStock,
                 'suppliers' => Supplier::where('is_active', '1')->count(),

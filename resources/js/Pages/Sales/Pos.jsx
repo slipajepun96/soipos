@@ -431,14 +431,14 @@ export default function Pos({ products = [], categories = [], availableStock = {
         try {
             await axios.post(route('pos.tables.order', table.id), { batch: sentOrder.current.batch, items }, { timeout: 20000 });
             sentOrder.current = { key: '', batch: '' };
-            toast.success(`Order sent to table ${table.name}.`);
+            toast.success(`Order added for table ${table.name}.`);
             setMobileCartOpen(false);
             resetSale();
             tables.reload();
         } catch (error) {
             const bag = error.response?.data?.errors;
             setErrors(bag ? [...new Set(Object.values(bag).flat())] : [errorMessage(error)]);
-            toast.error('Order not sent', { description: errorMessage(error) });
+            toast.error('Order not added', { description: errorMessage(error) });
         } finally {
             setProcessing(false);
         }
@@ -563,6 +563,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
             setPrice={setPrice}
             removeLine={removeLine}
             clear={() => (table?.mode === 'bill' ? resetSale() : setCart([]))}
+            restaurant={restaurant}
             table={table}
             leaveTable={leaveTable}
             setNote={setNote}
@@ -623,7 +624,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
 
             <div className="mx-auto grid min-h-0 w-full max-w-[1600px] flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_420px]">
                 {/* Products */}
-                <section className="flex min-h-0 min-w-0 flex-col gap-3 px-3 pt-3 pb-safe-pos sm:gap-4 sm:px-4 sm:pt-4 lg:pb-4">
+                <section className={cn('flex min-h-0 min-w-0 flex-col gap-3 px-3 pt-3 pb-safe-pos sm:gap-4 sm:px-4 sm:pt-4 lg:pb-4', table && 'max-lg:mb-[4.75rem]')}>
                     <PosStatus />
                     {/* One row on every screen: search (with camera inside) + 3 icon buttons on phones. Restaurants have one more, so theirs go below the search. */}
                     <div className={cn('flex gap-2 [&>a]:shrink-0 [&>button]:shrink-0 max-sm:[&>a]:w-11 max-sm:[&>a]:px-0 max-sm:[&>button]:w-11 max-sm:[&>button]:px-0', restaurant && 'max-sm:flex-wrap max-sm:[&>a]:flex-1 max-sm:[&>button]:flex-1')}>
@@ -763,6 +764,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
 
             {/* Cart (mobile) */}
             <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background px-3 pt-3 pb-safe-bar lg:hidden">
+                {table && <TableBanner table={table} onLeave={leaveTable} className="-mx-3 -mt-3 mb-3 px-4 py-2" />}
                 <Button className="h-12 w-full justify-between text-base" onClick={() => setMobileCartOpen(true)}>
                     <span className="flex items-center gap-2">
                         <ShoppingCart />
@@ -775,7 +777,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
                 <DialogContent hideClose className="flex h-[92dvh] flex-col gap-0 p-0 max-sm:pb-[var(--ion-safe-area-bottom)] max-sm:pt-4 sm:h-[90vh]">
                     <DialogHeader className="sr-only">
                         <DialogTitle>Cart</DialogTitle>
-                        <DialogDescription>Current sale</DialogDescription>
+                        <DialogDescription>{table ? `Table ${table.name}` : 'Current sale'}</DialogDescription>
                     </DialogHeader>
                     {cloneElement(cartPanel, { onClose: () => setMobileCartOpen(false) })}
                 </DialogContent>
@@ -834,7 +836,7 @@ export default function Pos({ products = [], categories = [], availableStock = {
 
             {/* After a pre-order collection keep whatever is in the cart. */}
             {payment && <ChipPayDialog key={payment.id} payment={payment} onPaid={paymentDone} onEnd={() => { rememberPayment(null); setPayment(null); }} />}
-            <CompletedDialog sale={completed} onNewSale={completed?.fromPreorder ? () => setCompleted(null) : resetSale} />
+            <CompletedDialog sale={completed} table={completed?.fromPreorder ? null : table} onNewSale={completed?.fromPreorder ? () => setCompleted(null) : resetSale} />
         </AuthenticatedLayout>
     );
 }
@@ -899,7 +901,7 @@ function CartPanel(props) {
         discountValue, setDiscountValue, discountMode, setDiscountMode,
         subtotal, discount, total, itemCount, tax, sums, rounding, byStore, serviceCharge, setServiceCharge,
         paymentMethods, canUseChip, isChip, setPaidOtherwise, duitnowQr, bankAccount, method, setMethod, tendered, setTendered, reference, setReference, proof, setProof,
-        change, isCash, paid, errors, processing, canCharge, charge, joint, storeById, onClose, reweigh, table, leaveTable, setNote,
+        change, isCash, paid, errors, processing, canCharge, charge, joint, storeById, onClose, reweigh, restaurant, table, leaveTable, setNote,
     } = props;
     const ordering = table?.mode === 'order';
 
@@ -1013,7 +1015,7 @@ function CartPanel(props) {
                 )}
                 <div className="min-w-0 flex-1">
                     <h2 className="flex items-center gap-2 font-semibold">
-                        {table ? `Table ${table.name}` : 'Current sale'}
+                        {table ? (ordering ? 'New order' : 'Bill') : restaurant ? 'Counter sale' : 'Current sale'}
                         {activeEvent && (
                             <Badge variant="outline" className="max-w-40 truncate font-normal" title={activeEvent.name}>
                                 <CalendarDays className="mr-1 h-3 w-3 shrink-0" />
@@ -1041,12 +1043,8 @@ function CartPanel(props) {
                 </div>
             </div>
 
-            {table && (
-                <div className="flex shrink-0 items-center justify-between gap-3 border-b bg-primary/10 px-4 py-2 text-sm text-primary">
-                    <span className="font-medium">{ordering ? 'Taking an order. Payment comes later.' : 'Bill. Items you remove here stay unpaid on the table.'}</span>
-                    <button type="button" onClick={leaveTable} className="shrink-0 underline underline-offset-4">{ordering ? 'Not for a table' : 'Close bill'}</button>
-                </div>
-            )}
+            {table && <TableBanner table={table} onLeave={leaveTable} className="shrink-0 px-4 py-3" />}
+            {table && !ordering && <p className="shrink-0 border-b px-4 py-2 text-xs text-muted-foreground">Items you remove here stay unpaid on the table.</p>}
 
             {!ordering && (showCustomer || docType === 'invoice') && (
                 <div className="shrink-0 space-y-2 border-b bg-muted/40 px-4 py-3">
@@ -1333,7 +1331,7 @@ function CartPanel(props) {
             <div className="shrink-0 px-4 pb-4">
                 <Button className="h-12 w-full text-base" onClick={charge} disabled={!canCharge}>
                     {processing ? <><Loader2 className="animate-spin" />Processing…</>
-                        : ordering ? `Send order to table ${table.name}` : payLater ? `Issue invoice RM ${formatMoney(total)}` : isChip ? `Show QR for RM ${formatMoney(total)}` : `Charge RM ${formatMoney(total)}`}
+                        : ordering ? `Add order for table ${table.name}` : payLater ? `Issue invoice RM ${formatMoney(total)}` : isChip ? `Show QR for RM ${formatMoney(total)}` : `Charge ${table ? `table ${table.name} · ` : ''}RM ${formatMoney(total)}`}
                     <kbd className="ml-1 hidden rounded border border-primary-foreground/30 px-1 text-[10px] font-normal opacity-70 sm:inline">F9</kbd>
                 </Button>
             </div>
@@ -1342,7 +1340,27 @@ function CartPanel(props) {
     );
 }
 
-function CompletedDialog({ sale, onNewSale }) {
+/** Says loudly that the cart belongs to a restaurant table, not to a customer at the counter. */
+function TableBanner({ table, onLeave, className }) {
+    const ordering = table.mode === 'order';
+
+    return (
+        <div className={cn('flex items-center justify-between gap-3 bg-primary text-primary-foreground', className)}>
+            <div className="flex min-w-0 items-center gap-3">
+                <UtensilsCrossed className="h-7 w-7 shrink-0" />
+                <div className="min-w-0">
+                    <p className="truncate text-3xl font-extrabold leading-tight">Table {table.name}</p>
+                    <p className="text-sm font-medium">{ordering ? 'Taking an order' : 'Taking payment'}</p>
+                </div>
+            </div>
+            <Button variant="outline" size="sm" className="shrink-0 border-primary-foreground/60 bg-transparent text-primary-foreground hover:bg-primary-foreground hover:text-primary" onClick={onLeave}>
+                <X />{ordering ? 'Leave table' : 'Close bill'}
+            </Button>
+        </div>
+    );
+}
+
+function CompletedDialog({ sale, table, onNewSale }) {
     const newSaleRef = useRef(null);
     const [printing, setPrinting] = useState(false);
     if (!sale) return null;
@@ -1365,7 +1383,7 @@ function CompletedDialog({ sale, onNewSale }) {
             <DialogContent className="max-w-sm" onOpenAutoFocus={(e) => { e.preventDefault(); newSaleRef.current?.focus(); }}>
                 <DialogHeader className="items-center text-center">
                     {unpaid ? <FileText className="h-12 w-12" /> : <CheckCircle2 className="h-12 w-12" />}
-                    <DialogTitle className="text-xl">{unpaid ? 'Invoice issued' : 'Payment complete'}</DialogTitle>
+                    <DialogTitle className="text-xl">{table ? `Table ${table.name}: ` : ''}{unpaid ? 'Invoice issued' : 'Payment complete'}</DialogTitle>
                     <DialogDescription>
                         {`${isInvoice ? 'Invoice' : 'Cash sale'} ${sale.receipt_no}`}
                         {sale.offline && <span className="mt-1 block">Saved on this device. It gets its final number when the connection is back.</span>}

@@ -32,7 +32,6 @@ const WEB_ROUTES = {
     'sales.events.index': '/sales/events',
     'sales.events.show': '/sales/events/:',
     'sales.events.jointPos': '/sales/events/:/joint-pos',
-    'tables.index': '/tables',
     'inventory.index': '/inventory',
     'store.choose': '/choose-store',
     'profile.edit': '/profile',

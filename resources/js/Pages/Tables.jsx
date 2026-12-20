@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { Eye, Pencil, Plus, Printer, RefreshCw, Trash2 } from 'lucide-react';
 import InventoryPage from '@/Components/inventory/InventoryPage';
+import SettingsTabs from '@/Components/settings/SettingsTabs';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/Components/ui/card';
@@ -13,7 +14,7 @@ import { Label } from '@/Components/ui/label';
 const stay = { preserveScroll: true, preserveState: true };
 const openPdf = (id) => window.open(route('tables.qr', id ? { table: id } : {}), '_blank', 'noopener');
 
-/** Restaurant tables and the QR code customers scan on each of them. */
+/** Settings > Tables: restaurant tables and the QR code customers scan on each of them. */
 export default function Tables({ tables }) {
     const [renaming, setRenaming] = useState(null);
     const renew = async (t) => {
@@ -25,10 +26,11 @@ export default function Tables({ tables }) {
 
     return (
         <InventoryPage
-            title="Tables"
+            title="Settings"
             description="Customers scan the QR code on their table to order and to see their bill. Waiters take orders from Tables on the POS."
             actions={tables.length > 0 && <Button onClick={() => openPdf()}><Printer />Print all QR codes (A5)</Button>}
         >
+            <SettingsTabs current="tables" />
             <AddTables empty={tables.length === 0} />
             {tables.length > 0 && (
                 <Card>

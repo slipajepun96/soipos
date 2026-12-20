@@ -128,7 +128,7 @@ Route::middleware(['auth', 'store', 'subscribed', 'role.allowed', 'plan.allows']
     Route::post('/setup/complete', [SetupController::class, 'complete'])->name('setup.complete');
 
     //Restaurant tables and their QR codes
-    Route::middleware('restaurant')->prefix('tables')->name('tables.')->group(function () {
+    Route::middleware('restaurant')->prefix('settings/tables')->name('tables.')->group(function () {
         Route::get('/', [DiningTableController::class, 'index'])->name('index');
         Route::post('/', [DiningTableController::class, 'store'])->name('store');
         Route::get('/qr-codes/pdf', [DiningTableController::class, 'qrCodes'])->name('qr');
