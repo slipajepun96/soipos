@@ -1,4 +1,5 @@
 import { Toaster as Sonner } from 'sonner';
+import { t } from '@/lib/i18n';
 
 /** shadcn Sonner toaster. */
 const Toaster = (props) => (
@@ -10,6 +11,7 @@ const Toaster = (props) => (
         mobileOffset={{ top: 'calc(var(--ion-safe-area-top) + 16px)' }}
         closeButton
         toastOptions={{
+            closeButtonAriaLabel: t('Close'),
             classNames: {
                 // Also usable while a dialog is open (dialog.jsx keeps the dialog open then).
                 toast: 'pointer-events-auto group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg',

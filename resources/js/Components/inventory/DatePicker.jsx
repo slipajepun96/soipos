@@ -5,9 +5,10 @@ import { Button } from '@/Components/ui/button';
 import { Calendar } from '@/Components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/Components/ui/popover';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** Date picker that works with 'yyyy-MM-dd' strings. */
-export default function DatePicker({ id, value, onChange, placeholder = 'Pick a date', className }) {
+export default function DatePicker({ id, value, onChange, placeholder = t('Pick a date'), className }) {
     const [open, setOpen] = useState(false);
     const selected = value ? new Date(`${value}T00:00:00`) : undefined;
 

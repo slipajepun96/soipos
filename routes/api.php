@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AppSignInController;
 use App\Http\Controllers\ChipPaymentController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\PosAppController;
 use App\Http\Controllers\PosPreorderController;
@@ -19,6 +20,7 @@ Route::post('/chip/callback/{payment}', [ChipPaymentController::class, 'callback
 // The POS inside the phone app (resources/js/pos-app). Signed in per device: see PosDevice.
 Route::middleware('pos.device')->prefix('pos')->name('api.pos.')->group(function () {
     Route::delete('/session', [PosAppController::class, 'close'])->name('close');
+    Route::put('/language', [LanguageController::class, 'update'])->name('language');
     Route::post('/website-ticket', [AppSignInController::class, 'newTicket'])->name('ticket');
 
     Route::middleware(['subscribed', 'plan.allows'])->group(function () {

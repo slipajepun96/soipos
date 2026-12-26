@@ -38,7 +38,7 @@ class QuotationController extends Controller
     public function edit(Quotation $quotation): Response|RedirectResponse
     {
         if ($quotation->status === 'invoiced') {
-            return redirect()->route('sales.quotations.index')->with(['type' => 'error', 'message' => "{$quotation->quote_no} is already invoiced, so it cannot be changed."]);
+            return redirect()->route('sales.quotations.index')->with(['type' => 'error', 'message' => __(':quote_no is already invoiced, so it cannot be changed.', ['quote_no' => $quotation->quote_no])]);
         }
 
         return $this->form($quotation);
@@ -48,7 +48,7 @@ class QuotationController extends Controller
     {
         $quotation = $this->save(new Quotation, $this->validated($request));
 
-        return redirect()->route('sales.quotations.index')->with(['type' => 'success', 'message' => "Quotation {$quotation->quote_no} created."]);
+        return redirect()->route('sales.quotations.index')->with(['type' => 'success', 'message' => __('Quotation :quote_no created.', ['quote_no' => $quotation->quote_no])]);
     }
 
     public function update(Request $request, Quotation $quotation): RedirectResponse
@@ -58,7 +58,7 @@ class QuotationController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ]));
 
-        return redirect()->route('sales.quotations.index')->with(['type' => 'success', 'message' => "Quotation {$quotation->quote_no} saved as revision {$quotation->version}."]);
+        return redirect()->route('sales.quotations.index')->with(['type' => 'success', 'message' => __('Quotation :quote_no saved as revision :version.', ['quote_no' => $quotation->quote_no, 'version' => $quotation->version])]);
     }
 
     /** The customer said no, or changed their mind again. */
@@ -102,7 +102,7 @@ class QuotationController extends Controller
             'customer_name' => ['required', 'string', 'max:255'],
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
             'due_date' => ['required', 'date', 'after_or_equal:sale_date'],
-        ]), [], ['sale_date' => 'quotation date', 'due_date' => 'valid until date'] + SaleService::attributes());
+        ]), [], ['sale_date' => __('quotation date'), 'due_date' => __('valid until date')] + SaleService::attributes());
     }
 
     private function save(Quotation $quotation, array $data): Quotation
@@ -138,7 +138,7 @@ class QuotationController extends Controller
     {
         $quotation = Quotation::lockForUpdate()->findOrFail($quotation->id);
         if ($quotation->status === 'invoiced') {
-            throw ValidationException::withMessages(['quotation' => "{$quotation->quote_no} is already invoiced, so it cannot be changed."]);
+            throw ValidationException::withMessages(['quotation' => __(':quote_no is already invoiced, so it cannot be changed.', ['quote_no' => $quotation->quote_no])]);
         }
 
         return $quotation;

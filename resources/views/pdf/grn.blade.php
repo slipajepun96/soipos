@@ -1,27 +1,27 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     @php
     $titles = [
-        'GRN' => 'Goods Received Note',
-        'Opening Stock' => 'Opening Stock Note',
-        'SOD' => 'Stock Out Document',
-        'Sales Invoice' => 'Sales Invoice',
-        'Stock Adjustment' => 'Stock Adjustment Note',
-        'Item Disposal Note' => 'Item Disposal Note',
+        'GRN' => __('Goods Received Note'),
+        'Opening Stock' => __('Opening Stock Note'),
+        'SOD' => __('Stock Out Document'),
+        'Sales Invoice' => __('Sales Invoice'),
+        'Stock Adjustment' => __('Stock Adjustment Note'),
+        'Item Disposal Note' => __('Item Disposal Note'),
     ];
     $partyLabels = [
-        'GRN' => 'Supplier',
-        'Opening Stock' => 'Supplier',
-        'SOD' => 'Recipient',
-        'Sales Invoice' => 'Customer',
-        'Stock Adjustment' => 'Source',
-        'Item Disposal Note' => 'Source',
+        'GRN' => __('Supplier'),
+        'Opening Stock' => __('Supplier'),
+        'SOD' => __('Recipient'),
+        'Sales Invoice' => __('Customer'),
+        'Stock Adjustment' => __('Source'),
+        'Item Disposal Note' => __('Source'),
     ];
     $docType = $stock_doc->stock_doc_type;
     $docTitle = $titles[$docType] ?? $docType;
-    $partyLabel = $partyLabels[$docType] ?? 'Party';
+    $partyLabel = $partyLabels[$docType] ?? __('Party');
     $isInvoice = $docType === 'Sales Invoice';
     $isAdjustment = $docType === 'Stock Adjustment';
     $hasContact = in_array($docType, ['GRN', 'Opening Stock'], true);
@@ -90,19 +90,19 @@
                 <div class="big-size-value">{{ $stock_doc->stock_doc_num }}</div>
             </td> -->
             <td>
-                <div class="label">Date</div>
+                <div class="label">{{ __('Date') }}</div>
                 <div class="value">{{ $stock_doc->stock_doc_date ? date('d/m/Y', strtotime($stock_doc->stock_doc_date)) : '-' }}</div>
             </td>
         </tr>
         <tr>
             <td>
                 <div class="label">{{ $partyLabel }}</div>
-                <div class="value">{{ $stock_doc->stock_doc_supplier_name }}</div>
+                <div class="value">{{ __($stock_doc->stock_doc_supplier_name) }}</div>
                 <div>{{ $stock_doc->stock_doc_supplier_rob_num }}</div>
             </td>
             @if ($hasContact)
             <td>
-                <div class="label">Contact</div>
+                <div class="label">{{ __('Contact') }}</div>
                 <div>{{ $stock_doc->stock_doc_supplier_phone_num ?: '-' }}</div>
                 <div>{{ $stock_doc->stock_doc_supplier_email ?: '' }}</div>
             </td>
@@ -111,19 +111,19 @@
         <tr>
             @if ($hasContact)
             <td>
-                <div class="label">Address</div>
+                <div class="label">{{ __('Address') }}</div>
                 <div>{{ $stock_doc->stock_doc_supplier_address ?: '-' }}</div>
             </td>
             @endif
             @if ($stock_doc->transportation_mode)
             <td>
-                <div class="label">Transportation</div>
+                <div class="label">{{ __('Transportation') }}</div>
                 <div>{{ $stock_doc->transportation_mode }}</div>
             </td>
             @endif
             <!-- <td>
-                <div class="label">Status</div>
-                <div class="value">{{ ucfirst($stock_doc->verified_status ?: 'pending') }}</div>
+                <div class="label">{{ __('Status') }}</div>
+                <div class="value">{{ ucfirst(__($stock_doc->verified_status ?: 'pending')) }}</div>
             </td> -->
         </tr>
     </table>
@@ -132,16 +132,16 @@
         <thead>
             <tr>
                 <th>#</th>
-                <th>Product</th>
-                @if ($isAdjustment)<th>Direction</th>@endif
-                <th class="number">Quantity</th>
-                <th class="number">Unit Cost (RM)</th>
-                <th class="number">Cost (RM)</th>
+                <th>{{ __('Product') }}</th>
+                @if ($isAdjustment)<th>{{ __('Direction') }}</th>@endif
+                <th class="number">{{ __('Quantity') }}</th>
+                <th class="number">{{ __('Unit Cost (RM)') }}</th>
+                <th class="number">{{ __('Cost (RM)') }}</th>
                 @if ($isInvoice)
-                <th class="number">Price (RM)</th>
-                <th class="number">Amount (RM)</th>
+                <th class="number">{{ __('Price (RM)') }}</th>
+                <th class="number">{{ __('Amount (RM)') }}</th>
                 @endif
-                <th>Expiry Date</th>
+                <th>{{ __('Expiry Date') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -149,7 +149,7 @@
                 <tr>
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $item->stock_product_name }}<br><span class="subtitle">{{ $item->stock_number_of_measure }} {{ $item->stock_product_unit }}</span></td>
-                    @if ($isAdjustment)<td>{{ $item->stock_entry_type === 'in' ? 'Increase' : 'Decrease' }}</td>@endif
+                    @if ($isAdjustment)<td>{{ $item->stock_entry_type === 'in' ? __('Increase') : __('Decrease') }}</td>@endif
                     <td class="number">{{ number_format((float) $item->stock_quantity, 2) }}</td>
                     <td class="number">{{ number_format((float) $item->stock_unit_cost, 2) }}</td>
                     <td class="number">{{ number_format((float) $item->stock_total_cost, 2) }}</td>
@@ -161,39 +161,39 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ $columns }}">No stock items recorded.</td>
+                    <td colspan="{{ $columns }}">{{ __('No stock items recorded.') }}</td>
                 </tr>
             @endforelse
         </tbody>
         <tfoot>
             <tr class="total-row">
-                <td colspan="{{ $isAdjustment ? 5 : 4 }}" class="number">{{ $isAdjustment ? 'Net Cost Change' : 'Total Cost' }}</td>
+                <td colspan="{{ $isAdjustment ? 5 : 4 }}" class="number">{{ $isAdjustment ? __('Net Cost Change') : __('Total Cost') }}</td>
                 <td class="number">{{ number_format((float) $stock_doc->stock_doc_total_cost, 2) }}</td>
                 @if ($isInvoice)
-                <td class="number">Invoice Total</td>
+                <td class="number">{{ __('Invoice Total') }}</td>
                 <td class="number">{{ number_format((float) $stock_doc->stock_doc_total_sales_price, 2) }}</td>
                 @endif
                 <td></td>
             </tr>
         </tfoot>
     </table>
-    <div class="footer">Generated on {{ now()->format('d/m/Y H:i') }}</div>
+    <div class="footer">{{ __('Generated on :value', ['value' => now()->format('d/m/Y H:i')]) }}</div>
 
     <table class="signatures">
         <tr>
             <td>
                 <div class="signature-space"></div>
-                <div class="signature-line">Checked By</div>
+                <div class="signature-line">{{ __('Checked By') }}</div>
             </td>
             <td>
                 <div class="signature-space"></div>
-                <div class="signature-line">Certified By</div>
+                <div class="signature-line">{{ __('Certified By') }}</div>
             </td>
         </tr>
     </table>
 
     @if ($stock_doc->remarks)
-        <div class="remarks"><span class="label">Remarks</span><br>{{ $stock_doc->remarks }}</div>
+        <div class="remarks"><span class="label">{{ __('Remarks') }}</span><br>{{ __($stock_doc->remarks) }}</div>
     @endif
 </body>
 </html>

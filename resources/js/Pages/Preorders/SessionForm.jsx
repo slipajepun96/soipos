@@ -13,6 +13,7 @@ import TimePicker, { formatTime, parseTime } from '@/Components/inventory/TimePi
 import FormField from '@/Components/inventory/FormField';
 import ProductCombobox from '@/Components/inventory/ProductCombobox';
 import { today, productLabel } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 const selectClass = 'h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:border-input focus:ring-1 focus:ring-ring';
 let nextKey = 0;
@@ -23,8 +24,8 @@ const splitPickupTime = (text) => {
 };
 const joinPickupTime = (from, to) => {
     if (from && to) return `${formatTime(from)} – ${formatTime(to)}`;
-    if (from) return `From ${formatTime(from)}`;
-    if (to) return `Until ${formatTime(to)}`;
+    if (from) return t('From {{from}}', { from: formatTime(from) });
+    if (to) return t('Until {{to}}', { to: formatTime(to) });
     return null;
 };
 
@@ -95,50 +96,50 @@ export default function SessionForm({ session = null, orderedUnits = {}, product
 
     return (
         <InventoryPage
-            title={editing ? `Edit ${session.name}` : 'New pre-order session'}
-            description="Set what customers can order, where and when they pick up. A public order form is created for you."
+            title={editing ? t('Edit {{name}}', { name: session.name }) : t('New pre-order session')}
+            description={t('Set what customers can order, where and when they pick up. A public order form is created for you.')}
             backHref={editing ? route('preorders.show', session.id) : route('preorders.index')}
         >
             <form onSubmit={submit} className="space-y-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle>Session & pickup</CardTitle>
-                        <CardDescription>Customers see all of this on the order form.</CardDescription>
+                        <CardTitle>{t('Session & pickup')}</CardTitle>
+                        <CardDescription>{t('Customers see all of this on the order form.')}</CardDescription>
                     </CardHeader>
                     <CardContent className="grid gap-4 md:grid-cols-2">
-                        <FormField label="Session name" htmlFor="name" required error={errors.name} className="md:col-span-2">
-                            <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} placeholder="e.g. Cameron strawberry pre-order — December" />
+                        <FormField label={t('Session name')} htmlFor="name" required error={errors.name} className="md:col-span-2">
+                            <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} placeholder={t('e.g. Cameron strawberry pre-order — December')} />
                         </FormField>
-                        <FormField label="Pickup / sales location" htmlFor="pickup_location" required error={errors.pickup_location} className="md:col-span-2">
-                            <Input id="pickup_location" value={data.pickup_location} onChange={(e) => setData('pickup_location', e.target.value)} placeholder="e.g. Booth 12, Bazar Ramadan Seksyen 7" />
+                        <FormField label={t('Pickup / sales location')} htmlFor="pickup_location" required error={errors.pickup_location} className="md:col-span-2">
+                            <Input id="pickup_location" value={data.pickup_location} onChange={(e) => setData('pickup_location', e.target.value)} placeholder={t('e.g. Booth 12, Bazar Ramadan Seksyen 7')} />
                         </FormField>
-                        <FormField label="Pickup date" htmlFor="pickup_date" required error={errors.pickup_date}>
+                        <FormField label={t('Pickup date')} htmlFor="pickup_date" required error={errors.pickup_date}>
                             <DatePicker id="pickup_date" value={data.pickup_date} onChange={(v) => setData('pickup_date', v || '')} />
                         </FormField>
-                        <FormField label="Pickup time" htmlFor="pickup_from" error={errors.pickup_time} hint="Optional">
+                        <FormField label={t('Pickup time')} htmlFor="pickup_from" error={errors.pickup_time} hint={t('Optional')}>
                             <div className="flex items-center gap-2">
-                                <TimePicker id="pickup_from" value={data.pickup_from} onChange={(v) => setData('pickup_from', v)} placeholder="From" />
-                                <span className="text-sm text-muted-foreground">to</span>
-                                <TimePicker value={data.pickup_to} onChange={(v) => setData('pickup_to', v)} placeholder="To" />
+                                <TimePicker id="pickup_from" value={data.pickup_from} onChange={(v) => setData('pickup_from', v)} placeholder={t('From')} />
+                                <span className="text-sm text-muted-foreground">{t('to')}</span>
+                                <TimePicker value={data.pickup_to} onChange={(v) => setData('pickup_to', v)} placeholder={t('To')} />
                                 {(data.pickup_from || data.pickup_to) && (
-                                    <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={() => setData((d) => ({ ...d, pickup_from: '', pickup_to: '' }))} aria-label="Clear pickup time">
+                                    <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={() => setData((d) => ({ ...d, pickup_from: '', pickup_to: '' }))} aria-label={t('Clear pickup time')}>
                                         <X />
                                     </Button>
                                 )}
                             </div>
                         </FormField>
-                        <FormField label="Stop taking orders at" htmlFor="closes_at" error={errors.closes_at} hint="Optional. The form closes by itself at this time.">
+                        <FormField label={t('Stop taking orders at')} htmlFor="closes_at" error={errors.closes_at} hint={t('Optional. The form closes by itself at this time.')}>
                             <DateTimePicker id="closes_at" value={data.closes_at} onChange={(v) => setData('closes_at', v)} />
                         </FormField>
                         {events.length > 0 && (
-                            <FormField label="Event" htmlFor="sales_event_id" error={errors.sales_event_id} hint="Optional. Collected orders count in this event's report.">
+                            <FormField label={t('Event')} htmlFor="sales_event_id" error={errors.sales_event_id} hint={t("Optional. Collected orders count in this event's report.")}>
                                 <select id="sales_event_id" className={selectClass} value={data.sales_event_id} onChange={(e) => setData('sales_event_id', e.target.value)}>
-                                    <option value="">Not part of an event</option>
+                                    <option value="">{t('Not part of an event')}</option>
                                     {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
                                 </select>
                             </FormField>
                         )}
-                        <FormField label="Remarks for customers" htmlFor="remarks" error={errors.remarks} className="md:col-span-2" hint="e.g. payment on pickup, bring your own bag, contact number for questions">
+                        <FormField label={t('Remarks for customers')} htmlFor="remarks" error={errors.remarks} className="md:col-span-2" hint={t('e.g. payment on pickup, bring your own bag, contact number for questions')}>
                             <Textarea id="remarks" rows={3} value={data.remarks} onChange={(e) => setData('remarks', e.target.value)} />
                         </FormField>
                     </CardContent>
@@ -146,11 +147,9 @@ export default function SessionForm({ session = null, orderedUnits = {}, product
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Items customers can order</CardTitle>
+                        <CardTitle>{t('Items customers can order')}</CardTitle>
                         <CardDescription>
-                            Each item is a fixed pack counted in stock units, e.g. "Twin pack" with 2 stock units each uses 2 units of the product per order. Stock is deducted when the order is collected.
-                            Use a custom item for things not in your product list: the sale is recorded but no stock out.
-                            {tax.enabled && ` Prices here always include ${tax.name}: the customer pays the price they ordered at.`}
+                            {t('Each item is a fixed pack counted in stock units, e.g. "Twin pack" with 2 stock units each uses 2 units of the product per order. Stock is deducted when the order is collected. Use a custom item for things not in your product list: the sale is recorded but no stock out. {{enabled}}', { enabled: tax.enabled ? t('Prices here always include {{name}}: the customer pays the price they ordered at.', { name: tax.name }) : '' })}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -165,21 +164,21 @@ export default function SessionForm({ session = null, orderedUnits = {}, product
                                 <div key={item.key} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-6 lg:grid-cols-12 lg:items-start">
                                     <div className="space-y-2 sm:col-span-3 lg:col-span-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <Label htmlFor={`product-${item.key}`}>{item.custom ? 'Custom item' : 'Product'}</Label>
+                                            <Label htmlFor={`product-${item.key}`}>{item.custom ? t('Custom item') : t('Product')}</Label>
                                             {ordered === 0 && (
                                                 <button
                                                     type="button"
                                                     className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                                                     onClick={() => updateItem(item.key, { custom: !item.custom, product_id: '' })}
                                                 >
-                                                    {item.custom ? 'Pick from product list' : 'Not in product list?'}
+                                                    {item.custom ? t('Pick from product list') : t('Not in product list?')}
                                                 </button>
                                             )}
                                         </div>
                                         {item.custom ? (
                                             <div className="flex h-9 items-center gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground">
                                                 <PackageOpen className="h-4 w-4 shrink-0" />
-                                                <span className="truncate">Sales recorded, no stock out</span>
+                                                <span className="truncate">{t('Sales recorded, no stock out')}</span>
                                             </div>
                                         ) : (
                                             <ProductCombobox
@@ -191,43 +190,43 @@ export default function SessionForm({ session = null, orderedUnits = {}, product
                                         )}
                                         {itemError(index, 'product_id') && <p className="text-xs text-destructive">{itemError(index, 'product_id')}</p>}
                                     </div>
-                                    <FormField label="Name on form" htmlFor={`label-${item.key}`} error={itemError(index, 'label')} className="sm:col-span-3 lg:col-span-3">
-                                        <Input id={`label-${item.key}`} value={item.label} onChange={(e) => updateItem(item.key, { label: e.target.value })} placeholder="e.g. Strawberry 1 kg" />
+                                    <FormField label={t('Name on form')} htmlFor={`label-${item.key}`} error={itemError(index, 'label')} className="sm:col-span-3 lg:col-span-3">
+                                        <Input id={`label-${item.key}`} value={item.label} onChange={(e) => updateItem(item.key, { label: e.target.value })} placeholder={t('e.g. Strawberry 1 kg')} />
                                     </FormField>
-                                    <FormField label="Stock units each" htmlFor={`uq-${item.key}`} error={itemError(index, 'unit_quantity')} className="sm:col-span-2 lg:col-span-2">
+                                    <FormField label={t('Stock units each')} htmlFor={`uq-${item.key}`} error={itemError(index, 'unit_quantity')} className="sm:col-span-2 lg:col-span-2">
                                         {item.custom ? (
-                                            <Input id={`uq-${item.key}`} disabled value="" placeholder="Not tracked" className="text-right" />
+                                            <Input id={`uq-${item.key}`} disabled value="" placeholder={t('Not tracked')} className="text-right" />
                                         ) : (
                                             <Input id={`uq-${item.key}`} type="number" min="1" step="1" inputMode="numeric" value={item.unit_quantity} onChange={(e) => updateItem(item.key, { unit_quantity: e.target.value })} className="text-right tabular-nums" />
                                         )}
                                     </FormField>
-                                    <FormField label="Price (RM)" htmlFor={`price-${item.key}`} error={itemError(index, 'price')} className="sm:col-span-2 lg:col-span-1">
+                                    <FormField label={t('Price (RM)')} htmlFor={`price-${item.key}`} error={itemError(index, 'price')} className="sm:col-span-2 lg:col-span-1">
                                         <Input id={`price-${item.key}`} type="number" min="0" step="0.01" value={item.price} onChange={(e) => updateItem(item.key, { price: e.target.value })} className="text-right tabular-nums" />
                                     </FormField>
-                                    <FormField label="Max / order" htmlFor={`max-${item.key}`} error={itemError(index, 'max_per_order')} className="sm:col-span-1 lg:col-span-1">
+                                    <FormField label={t('Max / order')} htmlFor={`max-${item.key}`} error={itemError(index, 'max_per_order')} className="sm:col-span-1 lg:col-span-1">
                                         <Input id={`max-${item.key}`} type="number" min="1" step="1" value={item.max_per_order} onChange={(e) => updateItem(item.key, { max_per_order: e.target.value })} placeholder="—" className="text-right tabular-nums" />
                                     </FormField>
-                                    <FormField label="Quota" htmlFor={`quota-${item.key}`} error={itemError(index, 'quota')} className="sm:col-span-1 lg:col-span-1">
+                                    <FormField label={t('Quota')} htmlFor={`quota-${item.key}`} error={itemError(index, 'quota')} className="sm:col-span-1 lg:col-span-1">
                                         <Input id={`quota-${item.key}`} type="number" min="0" step="1" value={item.quota} onChange={(e) => updateItem(item.key, { quota: e.target.value })} placeholder="∞" className="text-right tabular-nums" />
                                     </FormField>
                                     <div className="flex items-end justify-between gap-2 sm:col-span-6 lg:col-span-1 lg:h-full lg:flex-col lg:items-end lg:justify-end">
-                                        {ordered > 0 && <span className="text-xs text-muted-foreground lg:hidden">{ordered} ordered</span>}
+                                        {ordered > 0 && <span className="text-xs text-muted-foreground lg:hidden">{t('{{ordered}} ordered', { ordered })}</span>}
                                         <Button
                                             type="button"
                                             variant="ghost"
                                             size="icon"
                                             className="ml-auto text-muted-foreground hover:text-destructive"
                                             disabled={data.items.length === 1 || ordered > 0}
-                                            title={ordered > 0 ? `${ordered} already ordered. Set quota to 0 to stop new orders.` : 'Remove'}
+                                            title={ordered > 0 ? t('{{ordered}} already ordered. Set quota to 0 to stop new orders.', { ordered }) : t('Remove')}
                                             onClick={() => setData('items', data.items.filter((i) => i.key !== item.key))}
-                                            aria-label="Remove item"
+                                            aria-label={t('Remove item')}
                                         >
                                             <Trash2 />
                                         </Button>
                                     </div>
                                     {ordered > 0 && (
                                         <p className="hidden text-xs text-muted-foreground sm:col-span-6 lg:col-span-12 lg:block">
-                                            {ordered} already ordered{item.quota !== '' ? `, ${Math.max(0, Number(item.quota) - ordered)} left` : ''}
+                                            {item.quota !== '' ? t('{{ordered}} already ordered, {{left}} left', { ordered, left: Math.max(0, Number(item.quota) - ordered) }) : t('{{ordered}} already ordered', { ordered })}
                                         </p>
                                     )}
                                 </div>
@@ -237,14 +236,14 @@ export default function SessionForm({ session = null, orderedUnits = {}, product
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap gap-2">
                                 <Button type="button" variant="outline" onClick={() => setData('items', [...data.items, blankItem()])}>
-                                    <Plus />Add product
+                                    <Plus />{t('Add product')}
                                 </Button>
                                 <Button type="button" variant="outline" onClick={() => setData('items', [...data.items, blankItem(true)])}>
-                                    <Plus />Add custom item
+                                    <Plus />{t('Add custom item')}
                                 </Button>
                             </div>
                             <p className="text-xs text-muted-foreground">
-                                Quota is the total units you can supply for this session. Leave max / order or quota empty for no limit.
+                                {t('Quota is the total units you can supply for this session. Leave max / order or quota empty for no limit.')}
                             </p>
                         </div>
                     </CardContent>
@@ -252,7 +251,7 @@ export default function SessionForm({ session = null, orderedUnits = {}, product
 
                 <div className="flex justify-end gap-2">
                     <Button type="submit" disabled={form.processing}>
-                        {editing ? 'Save changes' : 'Create session & form'}
+                        {editing ? t('Save changes') : t('Create session & form')}
                     </Button>
                 </div>
             </form>

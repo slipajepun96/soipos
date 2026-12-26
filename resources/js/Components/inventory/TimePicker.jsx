@@ -1,6 +1,7 @@
 import { Clock } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/Components/ui/select';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** 'HH:mm' -> '4:30 PM' */
 export function formatTime(value) {
@@ -24,7 +25,7 @@ const TIMES = [
 ];
 
 /** Time select working with 'HH:mm' strings. */
-export default function TimePicker({ id, value, onChange, placeholder = 'Time', className }) {
+export default function TimePicker({ id, value, onChange, placeholder = t('Time'), className }) {
     const options = value && !TIMES.includes(value) ? [...TIMES, value].sort() : TIMES;
 
     return (

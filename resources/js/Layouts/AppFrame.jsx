@@ -2,8 +2,10 @@ import { Link, usePage } from '@inertiajs/react';
 import { IonMenu } from '@ionic/react';
 import { LogOut, Store, X } from 'lucide-react';
 import ApplicationLogo from '@/Components/ApplicationLogo';
+import LanguageSwitch from '@/Components/LanguageSwitch';
 import { MENU_ID, closeMenu, isActive, storeLinks, storeNav } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const MAIN_ID = 'app-main';
 
@@ -34,7 +36,7 @@ function StoreMenu(props) {
             <div className="pt-safe pb-safe-bar flex h-full flex-col overflow-y-auto pl-[var(--ion-safe-area-left)]">
                 <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
                     <ApplicationLogo />
-                    <button type="button" onClick={closeMenu} className="rounded-md p-2 hover:bg-accent" aria-label="Close menu"><X className="h-5 w-5" /></button>
+                    <button type="button" onClick={closeMenu} className="rounded-md p-2 hover:bg-accent" aria-label={t('Close menu')}><X className="h-5 w-5" /></button>
                 </div>
                 <div className="grid shrink-0 grow auto-rows-min grid-cols-2 gap-2 p-3">
                     {storeNav(props).map(({ icon: Icon, ...item }) => (
@@ -60,8 +62,9 @@ function StoreMenu(props) {
                     {storeLinks(props).map(({ label, href }) => (
                         <Link key={label} href={href} onClick={closeMenu} className="block rounded-md px-3 py-2.5 text-sm hover:bg-accent">{label}</Link>
                     ))}
+                    <LanguageSwitch className="flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm hover:bg-accent" />
                     <Link href={route('logout')} method="post" as="button" onClick={closeMenu} className="flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm hover:bg-accent">
-                        <LogOut className="h-4 w-4" />Log out
+                        <LogOut className="h-4 w-4" />{t('Log out')}
                     </Link>
                 </div>
             </div>

@@ -22,29 +22,29 @@ class BillingProofController extends Controller
     {
         $this->authorizeView($request, $invoice, ownerOnly: true);
         if ($invoice->status !== 'unpaid') {
-            throw ValidationException::withMessages(['proof' => "Bill {$invoice->number} is already {$invoice->status}."]);
+            throw ValidationException::withMessages(['proof' => __('Bill :number is already :status.', ['number' => $invoice->number, 'status' => __($invoice->status)])]);
         }
 
         $request->validate(
             ['proof' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:8192']],
             [
-                'proof.required' => 'Choose a photo or PDF of your payment.',
-                'proof.mimes' => 'The payment proof must be a JPG, PNG, WEBP or PDF file.',
-                'proof.max' => 'The payment proof must be 8 MB or smaller.',
-                'proof.uploaded' => 'The file could not be uploaded. It may be too large.',
+                'proof.required' => __('Choose a photo or PDF of your payment.'),
+                'proof.mimes' => __('The payment proof must be a JPG, PNG, WEBP or PDF file.'),
+                'proof.max' => __('The payment proof must be 8 MB or smaller.'),
+                'proof.uploaded' => __('The file could not be uploaded. It may be too large.'),
             ],
         );
 
         $file = $request->file('proof');
         $path = $file->storeAs('subscription-proofs/'.$invoice->company_id, Str::uuid().'.'.($file->extension() ?: 'jpg'), SubscriptionInvoice::PROOF_DISK);
         if (! $path) {
-            throw ValidationException::withMessages(['proof' => 'The file could not be saved on the server.']);
+            throw ValidationException::withMessages(['proof' => __('The file could not be saved on the server.')]);
         }
 
         $invoice->deleteProofFile(); // replacing an earlier upload
         $invoice->update(['proof_path' => $path, 'proof_uploaded_at' => now()]);
 
-        return back()->with(['type' => 'success', 'message' => "Payment proof sent for {$invoice->number}. Your subscription is updated once it is checked."]);
+        return back()->with(['type' => 'success', 'message' => __('Payment proof sent for :number. Your subscription is updated once it is checked.', ['number' => $invoice->number])]);
     }
 
     public function show(Request $request, SubscriptionInvoice $invoice): BinaryFileResponse
@@ -53,7 +53,7 @@ class BillingProofController extends Controller
         abort_unless($invoice->proof_path, 404);
 
         $disk = Storage::disk(SubscriptionInvoice::PROOF_DISK);
-        abort_unless($disk->exists($invoice->proof_path), 404, 'The payment proof file is missing.');
+        abort_unless($disk->exists($invoice->proof_path), 404, __('The payment proof file is missing.'));
 
         return response()->file($disk->path($invoice->proof_path), ['Cache-Control' => 'private, max-age=86400']);
     }

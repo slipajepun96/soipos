@@ -12,19 +12,20 @@ import LineItemsEditor, { emptyLine } from '@/Components/inventory/LineItemsEdit
 import { formatDate, formatMoney, today } from '@/lib/format';
 import { cashRounding, cashTotal, percent, quote, taxRows } from '@/lib/tax';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const TERMS = [
-    { days: 0, label: 'Due on receipt' },
-    { days: 7, label: '7 days' },
-    { days: 14, label: '14 days' },
-    { days: 30, label: '30 days' },
-    { days: 60, label: '60 days' },
+    { days: 0, label: t('Due on receipt') },
+    { days: 7, label: t('7 days') },
+    { days: 14, label: t('14 days') },
+    { days: 30, label: t('30 days') },
+    { days: 60, label: t('60 days') },
 ];
 
 const PAYMENT_OPTIONS = [
-    { key: 'later', label: 'Pay later', hint: 'Customer pays by the due date' },
-    { key: 'deposit', label: 'Deposit', hint: 'Part paid now, rest later' },
-    { key: 'full', label: 'Paid in full', hint: 'Customer pays the whole amount now' },
+    { key: 'later', label: t('Pay later'), hint: t('Customer pays by the due date') },
+    { key: 'deposit', label: t('Deposit'), hint: t('Part paid now, rest later') },
+    { key: 'full', label: t('Paid in full'), hint: t('Customer pays the whole amount now') },
 ];
 
 const plusDays = (date, days) => format(addDays(new Date(`${date}T00:00:00`), days), 'yyyy-MM-dd');
@@ -125,44 +126,44 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
 
     return (
         <DocumentForm
-            title={amending ? `Amend ${invoice.receipt_no}` : editing ? `Edit ${quotation.quote_no}` : isQuote ? 'New Quotation' : quotation ? `Invoice from ${quotation.quote_no}` : 'New Invoice'}
-            description={amending ? 'The invoice keeps its number, date and payments. Stock is corrected, and the version before this change is kept.' : editing ? 'Saving makes a new revision. The version before this change is kept.' : isQuote ? 'Offer prices to a customer. No stock is taken until you create the invoice.' : 'Bill a customer. Stock is deducted now; payment can follow later.'}
+            title={amending ? t('Amend {{receipt_no}}', { receipt_no: invoice.receipt_no }) : editing ? t('Edit {{quote_no}}', { quote_no: quotation.quote_no }) : isQuote ? t('New Quotation') : quotation ? t('Invoice from {{quote_no}}', { quote_no: quotation.quote_no }) : t('New Invoice')}
+            description={amending ? t('The invoice keeps its number, date and payments. Stock is corrected, and the version before this change is kept.') : editing ? t('Saving makes a new revision. The version before this change is kept.') : isQuote ? t('Offer prices to a customer. No stock is taken until you create the invoice.') : t('Bill a customer. Stock is deducted now; payment can follow later.')}
             backHref={route(isQuote || quotation ? 'sales.quotations.index' : 'sales.invoices.index')}
             onSubmit={submit}
             processing={form.processing}
             canSubmit={lines.some((l) => l.product_id) && !overdrawn && !!data.customer_name.trim() && !(amending && (!data.reason.trim() || belowPaid))}
-            submitLabel={editing ? `Save revision ${source.version + 1}` : isQuote ? 'Save quotation' : payment === 'later' ? 'Issue invoice' : payment === 'full' ? 'Issue paid invoice' : 'Issue invoice with deposit'}
+            submitLabel={editing ? t('Save revision {{number}}', { number: source.version + 1 }) : isQuote ? t('Save quotation') : payment === 'later' ? t('Issue invoice') : payment === 'full' ? t('Issue paid invoice') : t('Issue invoice with deposit')}
             details={(
                 <>
                     {(gone.length > 0 || errors.quotation_id || errors.quotation || errors.version) && (
                         <Alert variant="destructive" className="md:col-span-2">
                             <AlertDescription>
-                                {errors.quotation_id || errors.quotation || errors.version || `No longer sold, so left out: ${gone.map((i) => i.product_name).join(', ')}.`}
+                                {errors.quotation_id || errors.quotation || errors.version || t('No longer sold, so left out: {{gone}}.', { gone: gone.map((i) => i.product_name).join(', ') })}
                             </AlertDescription>
                         </Alert>
                     )}
-                    <FormField label="Customer name" htmlFor="customer_name" required error={errors.customer_name}>
-                        <Input id="customer_name" value={data.customer_name} onChange={(e) => setData('customer_name', e.target.value)} placeholder="Contact person" />
+                    <FormField label={t('Customer name')} htmlFor="customer_name" required error={errors.customer_name}>
+                        <Input id="customer_name" value={data.customer_name} onChange={(e) => setData('customer_name', e.target.value)} placeholder={t('Contact person')} />
                     </FormField>
-                    <FormField label="Company" htmlFor="customer_company" error={errors.customer_company} hint="Optional — shown as the bill-to name">
+                    <FormField label={t('Company')} htmlFor="customer_company" error={errors.customer_company} hint={t('Optional — shown as the bill-to name')}>
                         <Input id="customer_company" value={data.customer_company} onChange={(e) => setData('customer_company', e.target.value)} />
                     </FormField>
-                    <FormField label="Phone" htmlFor="customer_phone" error={errors.customer_phone}>
+                    <FormField label={t('Phone')} htmlFor="customer_phone" error={errors.customer_phone}>
                         <Input id="customer_phone" type="tel" value={data.customer_phone} onChange={(e) => setData('customer_phone', e.target.value)} />
                     </FormField>
-                    <FormField label="Email" htmlFor="customer_email" error={errors.customer_email}>
+                    <FormField label={t('Email')} htmlFor="customer_email" error={errors.customer_email}>
                         <Input id="customer_email" type="email" value={data.customer_email} onChange={(e) => setData('customer_email', e.target.value)} />
                     </FormField>
-                    <FormField label="Billing address" htmlFor="customer_address" error={errors.customer_address} className="md:col-span-2">
+                    <FormField label={t('Billing address')} htmlFor="customer_address" error={errors.customer_address} className="md:col-span-2">
                         <Textarea id="customer_address" rows={2} value={data.customer_address} onChange={(e) => setData('customer_address', e.target.value)} />
                     </FormField>
-                    <FormField label={isQuote ? 'Quotation date' : 'Invoice date'} htmlFor="sale_date" required error={errors.sale_date}>
+                    <FormField label={isQuote ? t('Quotation date') : t('Invoice date')} htmlFor="sale_date" required error={errors.sale_date}>
                         {amending
                             ? <Input id="sale_date" value={formatDate(data.sale_date)} disabled />
                             : <DatePicker id="sale_date" value={data.sale_date} onChange={(v) => v && setDate(v)} />}
                     </FormField>
                     <div className="grid grid-cols-2 gap-3">
-                        <FormField label={isQuote ? 'Valid for' : 'Terms'} htmlFor="terms">
+                        <FormField label={isQuote ? t('Valid for') : t('Terms')} htmlFor="terms">
                             <select
                                 id="terms"
                                 className={selectClass}
@@ -170,22 +171,22 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
                                 onChange={(e) => setTermDays(e.target.value === 'custom' ? null : Number(e.target.value))}
                             >
                                 {TERMS.filter((t) => !isQuote || t.days > 0).map((t) => <option key={t.days} value={t.days}>{t.label}</option>)}
-                                <option value="custom">Custom</option>
+                                <option value="custom">{t('Custom')}</option>
                             </select>
                         </FormField>
-                        <FormField label={isQuote ? 'Valid until' : 'Due date'} htmlFor="due_date" error={errors.due_date}>
+                        <FormField label={isQuote ? t('Valid until') : t('Due date')} htmlFor="due_date" error={errors.due_date}>
                             <DatePicker id="due_date" value={data.due_date} onChange={(v) => { if (v) { setTerms(null); setData('due_date', v); } }} />
                         </FormField>
                     </div>
                     {events.length > 0 && (
-                        <FormField label="Event" htmlFor="sales_event_id" error={errors.sales_event_id} hint="Optional — include this invoice in an event report" className="md:col-span-2">
+                        <FormField label={t('Event')} htmlFor="sales_event_id" error={errors.sales_event_id} hint={t('Optional — include this invoice in an event report')} className="md:col-span-2">
                             <select id="sales_event_id" className={selectClass} value={data.sales_event_id} onChange={(e) => setData('sales_event_id', e.target.value)}>
-                                <option value="">Not part of an event</option>
+                                <option value="">{t('Not part of an event')}</option>
                                 {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
                             </select>
                         </FormField>
                     )}
-                    <FormField label="Notes" htmlFor="notes" error={errors.notes} className="md:col-span-2" hint={`Printed on the ${type}, e.g. delivery terms`}>
+                    <FormField label={t('Notes')} htmlFor="notes" error={errors.notes} className="md:col-span-2" hint={t('Printed on the {{type}}, e.g. delivery terms', { type: isQuote ? t('quotation') : t('invoice') })}>
                         <Textarea id="notes" rows={2} value={data.notes} onChange={(e) => setData('notes', e.target.value)} />
                     </FormField>
                 </>
@@ -204,14 +205,14 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
             extra={(
                 <Card>
                     <CardHeader>
-                        <CardTitle>{isQuote || amending ? 'Total' : 'Total & payment'}</CardTitle>
-                        {!isQuote && !amending && <CardDescription>Record a payment now, or leave it unpaid and record payments from the Invoices page.</CardDescription>}
+                        <CardTitle>{isQuote || amending ? t('Total') : t('Total & payment')}</CardTitle>
+                        {!isQuote && !amending && <CardDescription>{t('Record a payment now, or leave it unpaid and record payments from the Invoices page.')}</CardDescription>}
                     </CardHeader>
                     <CardContent className="grid gap-6 md:grid-cols-2">
                         {editing && (
                             <FormField
-                                label="Reason for the change" htmlFor="reason" required={amending} error={errors.reason}
-                                hint={amending ? 'Kept in the invoice history. Not printed.' : 'Optional. Kept in the quotation history, not printed.'}
+                                label={t('Reason for the change')} htmlFor="reason" required={amending} error={errors.reason}
+                                hint={amending ? t('Kept in the invoice history. Not printed.') : t('Optional. Kept in the quotation history, not printed.')}
                             >
                                 <Textarea id="reason" rows={3} maxLength={255} value={data.reason} onChange={(e) => setData('reason', e.target.value)} />
                             </FormField>
@@ -235,13 +236,13 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
                             </div>
                             {payment !== 'later' && (
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    <FormField label="Method" htmlFor="payment_method" error={errors.payment_method}>
+                                    <FormField label={t('Method')} htmlFor="payment_method" error={errors.payment_method}>
                                         <select id="payment_method" className={selectClass} value={data.payment_method} onChange={(e) => setData('payment_method', e.target.value)}>
-                                            {paymentMethods.map((m) => <option key={m}>{m}</option>)}
+                                            {paymentMethods.map((m) => <option key={m} value={m}>{t(m)}</option>)}
                                         </select>
                                     </FormField>
                                     {payment === 'deposit' && (
-                                        <FormField label="Deposit (RM)" htmlFor="payment_amount" required error={errors.payment_amount}>
+                                        <FormField label={t('Deposit (RM)')} htmlFor="payment_amount" required error={errors.payment_amount}>
                                             <Input
                                                 id="payment_amount" type="number" min="0" step="0.01"
                                                 value={data.payment_amount}
@@ -250,8 +251,8 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
                                             />
                                         </FormField>
                                     )}
-                                    <FormField label="Reference" htmlFor="payment_reference" error={errors.payment_reference} className={payment === 'deposit' ? 'sm:col-span-2' : ''}>
-                                        <Input id="payment_reference" value={data.payment_reference} onChange={(e) => setData('payment_reference', e.target.value)} placeholder="Optional" />
+                                    <FormField label={t('Reference')} htmlFor="payment_reference" error={errors.payment_reference} className={payment === 'deposit' ? 'sm:col-span-2' : ''}>
+                                        <Input id="payment_reference" value={data.payment_reference} onChange={(e) => setData('payment_reference', e.target.value)} placeholder={t('Optional')} />
                                     </FormField>
                                 </div>
                             )}
@@ -259,11 +260,11 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
 
                         <dl className="space-y-2 rounded-lg border p-4 text-sm md:col-start-2">
                             <div className="flex justify-between">
-                                <dt className="text-muted-foreground">Subtotal</dt>
+                                <dt className="text-muted-foreground">{t('Subtotal')}</dt>
                                 <dd className="tabular-nums">{formatMoney(subtotal)}</dd>
                             </div>
                             <div className="flex items-center justify-between gap-2">
-                                <dt className="text-muted-foreground">Discount (RM)</dt>
+                                <dt className="text-muted-foreground">{t('Discount (RM)')}</dt>
                                 <dd>
                                     <Input
                                         type="number" min="0" step="0.01"
@@ -280,7 +281,7 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
                                     <dt>
                                         <label className="flex items-center gap-2 text-muted-foreground">
                                             <input type="checkbox" className="rounded border-input" checked={data.service_charge} onChange={(e) => setData('service_charge', e.target.checked)} />
-                                            Service charge {percent(tax.service_charge_rate)}
+                                            {t('Service charge {{service_charge_rate}}', { service_charge_rate: percent(tax.service_charge_rate) })}
                                         </label>
                                     </dt>
                                     <dd className="tabular-nums">{formatMoney(sums.serviceCharge)}</dd>
@@ -290,10 +291,10 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
                                 <div key={r.key} className="flex justify-between"><dt className="text-muted-foreground">{r.label}</dt><dd className="tabular-nums">{formatMoney(r.amount)}</dd></div>
                             ))}
                             {rounding !== 0 && (
-                                <div className="flex justify-between"><dt className="text-muted-foreground">Rounding (cash)</dt><dd className="tabular-nums">{formatMoney(rounding)}</dd></div>
+                                <div className="flex justify-between"><dt className="text-muted-foreground">{t('Rounding (cash)')}</dt><dd className="tabular-nums">{formatMoney(rounding)}</dd></div>
                             )}
                             <div className="flex justify-between border-t pt-2 text-base font-semibold">
-                                <dt>Total</dt>
+                                <dt>{t('Total')}</dt>
                                 <dd className="tabular-nums">RM {formatMoney(total)}</dd>
                             </div>
                             {tax.inclusive && taxes.map((r) => (
@@ -301,14 +302,14 @@ export default function InvoiceForm({ type = 'invoice', quotation = null, invoic
                             ))}
                             {errors.expected_total && <p className="text-right text-xs text-destructive">{errors.expected_total}</p>}
                             {!isQuote && <><div className="flex justify-between">
-                                <dt className="text-muted-foreground">{amending ? 'Already paid' : 'Paid now'}</dt>
+                                <dt className="text-muted-foreground">{amending ? t('Already paid') : t('Paid now')}</dt>
                                 <dd className="tabular-nums">{formatMoney(paidNow)}</dd>
                             </div>
                             <div className="flex justify-between font-semibold">
-                                <dt>Balance due</dt>
+                                <dt>{t('Balance due')}</dt>
                                 <dd className={cn('tabular-nums', paidNow > total && 'text-destructive')}>RM {formatMoney(Math.max(0, total - paidNow))}</dd>
                             </div></>}
-                            {belowPaid && <p className="text-right text-xs text-destructive">More than this is already paid. Refund the customer and remove the payment first.</p>}
+                            {belowPaid && <p className="text-right text-xs text-destructive">{t('More than this is already paid. Refund the customer and remove the payment first.')}</p>}
                         </dl>
                     </CardContent>
                 </Card>

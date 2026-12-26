@@ -4,6 +4,7 @@ import { Button } from '@/Components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { formatKg, formatMoney, productLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const QUICK_KG = [0.25, 0.5, 1, 2];
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -49,11 +50,11 @@ export default function WeightDialog({ product, initialKg = null, maxKg = Infini
                 <form onSubmit={submit} className="space-y-4">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2"><Scale className="h-5 w-5" />{productLabel(product)}</DialogTitle>
-                        <DialogDescription>RM {formatMoney(price)} per kg · read the weight off the scale</DialogDescription>
+                        <DialogDescription>{t('RM {{price}} per kg · read the weight off the scale', { price: formatMoney(price) })}</DialogDescription>
                     </DialogHeader>
 
                     <div className="grid grid-cols-2 rounded-md border bg-muted p-0.5 text-sm">
-                        {[['kg', 'Weight (kg)'], ['rm', 'Amount (RM)']].map(([key, label]) => (
+                        {[['kg', t('Weight (kg)')], ['rm', t('Amount (RM)')]].map(([key, label]) => (
                             <button
                                 key={key}
                                 type="button"
@@ -83,7 +84,7 @@ export default function WeightDialog({ product, initialKg = null, maxKg = Infini
                                 mode === 'kg' ? 'pl-4 pr-16' : 'pl-16 pr-4',
                                 tooMuch && 'border-destructive',
                             )}
-                            aria-label={mode === 'kg' ? 'Weight in kg' : 'Amount in RM'}
+                            aria-label={mode === 'kg' ? t('Weight in kg') : t('Amount in RM')}
                         />
                         {mode === 'kg' && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-2xl text-muted-foreground">kg</span>}
                     </div>
@@ -98,19 +99,19 @@ export default function WeightDialog({ product, initialKg = null, maxKg = Infini
 
                     <div className="space-y-1 rounded-lg bg-muted p-3 text-sm">
                         <div className="flex justify-between">
-                            <span className="text-muted-foreground">Weight</span>
+                            <span className="text-muted-foreground">{t('Weight')}</span>
                             <span className="tabular-nums">{formatKg(kg)} kg</span>
                         </div>
                         <div className="flex items-baseline justify-between">
-                            <span className="font-medium">Price</span>
+                            <span className="font-medium">{t('Price')}</span>
                             <span className="text-2xl font-bold tabular-nums">RM {formatMoney(total)}</span>
                         </div>
-                        {tooMuch && <p className="text-xs text-destructive">Only {formatKg(maxKg)} kg left in stock.</p>}
+                        {tooMuch && <p className="text-xs text-destructive">{t('Only {{maxKg}} kg left in stock.', { maxKg: formatKg(maxKg) })}</p>}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
-                        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                        <Button type="submit" disabled={!ok}>{initialKg ? 'Update' : 'Add to cart'}</Button>
+                        <Button type="button" variant="outline" onClick={onClose}>{t('Cancel')}</Button>
+                        <Button type="submit" disabled={!ok}>{initialKg ? t('Update') : t('Add to cart')}</Button>
                     </div>
                 </form>
             </DialogContent>

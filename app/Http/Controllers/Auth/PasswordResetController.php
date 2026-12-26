@@ -30,10 +30,10 @@ class PasswordResetController extends Controller
         // Same answer whether or not the email has an account, so accounts cannot be probed.
         $status = Password::sendResetLink($request->only('email'));
         if ($status === Password::RESET_THROTTLED) {
-            throw ValidationException::withMessages(['email' => 'Please wait a minute before asking again.']);
+            throw ValidationException::withMessages(['email' => __('Please wait a minute before asking again.')]);
         }
 
-        return back()->with('status', 'If that email has an account, a link to reset the password is on its way.');
+        return back()->with('status', __('If that email has an account, a link to reset the password is on its way.'));
     }
 
     public function edit(Request $request, string $token): Response
@@ -59,9 +59,9 @@ class PasswordResetController extends Controller
         );
 
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages(['email' => 'This reset link is invalid or has expired. Ask for a new one.']);
+            throw ValidationException::withMessages(['email' => __('This reset link is invalid or has expired. Ask for a new one.')]);
         }
 
-        return redirect()->route('login')->with('status', 'Your password has been changed. Log in with the new one.');
+        return redirect()->route('login')->with('status', __('Your password has been changed. Log in with the new one.'));
     }
 }

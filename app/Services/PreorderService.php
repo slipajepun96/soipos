@@ -46,7 +46,7 @@ class PreorderService
             // Lock the session so two orders cannot both take the last units of a quota.
             $session = PreorderSession::with('items')->lockForUpdate()->findOrFail($session->id);
             if (!$session->acceptingOrders()) {
-                throw ValidationException::withMessages(['items' => 'Sorry, this pre-order is closed.']);
+                throw ValidationException::withMessages(['items' => __('Sorry, this pre-order is closed.')]);
             }
 
             $items = $session->items->keyBy('id');
@@ -59,19 +59,19 @@ class PreorderService
                     continue;
                 }
                 $item = $items->get($itemId)
-                    ?? throw ValidationException::withMessages(['items' => 'One of the items is no longer available. Please refresh the page.']);
+                    ?? throw ValidationException::withMessages(['items' => __('One of the items is no longer available. Please refresh the page.')]);
 
                 if ($item->max_per_order && $units > $item->max_per_order) {
                     throw ValidationException::withMessages([
-                        "items.{$itemId}" => "You can order up to {$item->max_per_order} × {$item->label}.",
+                        "items.{$itemId}" => __('You can order up to :max_per_order × :label.', ['max_per_order' => $item->max_per_order, 'label' => $item->label]),
                     ]);
                 }
                 $left = $remaining[$item->id];
                 if ($left !== null && $units > $left) {
                     throw ValidationException::withMessages([
                         "items.{$itemId}" => $left === 0
-                            ? "{$item->label} is sold out."
-                            : "Only {$left} × {$item->label} left.",
+                            ? __(':label is sold out.', ['label' => $item->label])
+                            : __('Only :left × :label left.', ['left' => $left, 'label' => $item->label]),
                     ]);
                 }
 
@@ -88,7 +88,7 @@ class PreorderService
             }
 
             if (!$lines) {
-                throw ValidationException::withMessages(['items' => 'Choose at least one item.']);
+                throw ValidationException::withMessages(['items' => __('Choose at least one item.')]);
             }
 
             $order = Preorder::create([

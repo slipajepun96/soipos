@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { leavePage } from '@/lib/loading';
 import { appUrl, endSession, hasAppPos, queuedFiles, readFile, writeFile } from '@/lib/appPos';
+import { t } from '@/lib/i18n';
 
 /** Running inside the iPhone / Android app (not a browser or home-screen shortcut). */
 export const isNativeApp = Capacitor.isNativePlatform();
@@ -31,8 +32,18 @@ export async function openBlob(blob, filename) {
     await FileViewer.openDocumentFromLocalPath({ path: uri });
 }
 
-/** Set by the app's own POS: how to sign in for a file on the server (null = not one of its files). */
+/** Set by the app's own screens: how to sign in for a file on the server (null = not one of its files). */
 let fileHeaders = () => null;
+
+/** In the app: a function that downloads this file with the app's sign-in. Null when its address works as it is. */
+export function signedFile(href) {
+    const headers = fileHeaders(new URL(href, window.location.href));
+    return headers && (async () => {
+        const response = await fetch(href, { headers });
+        if (!response.ok) throw new Error(t('The server answered with error {{status}}.', { status: response.status }));
+        return response.blob();
+    });
+}
 
 /** The app has no browser tabs: files open in the phone's viewer, pages in an in-app browser. */
 async function openUrl(href) {
@@ -41,13 +52,13 @@ async function openUrl(href) {
     const headers = fileHeaders(url);
     if (!headers && url.origin !== window.location.origin) return inBrowser();
 
-    const loading = toast.loading('Opening…');
+    const loading = toast.loading(t('Opening…'));
     try {
         // With the app's own session; the phone's browser is not logged in.
         const response = await fetch(url, headers ? { headers } : { credentials: 'same-origin' });
-        if (!response.ok) throw new Error(`The server answered with error ${response.status}.`);
+        if (!response.ok) throw new Error(t('The server answered with error {{status}}.', { status: response.status }));
         if (response.headers.get('content-type')?.startsWith('text/html')) {
-            if (FILE_LINK.test(url.pathname)) throw new Error('You are signed out. Sign in again and retry.');
+            if (FILE_LINK.test(url.pathname)) throw new Error(t('You are signed out. Sign in again and retry.'));
             await inBrowser();
         } else {
             const filename = response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/)?.[1];
@@ -55,7 +66,7 @@ async function openUrl(href) {
         }
         toast.dismiss(loading);
     } catch (e) {
-        toast.error('Could not open the file', { id: loading, description: e?.message });
+        toast.error(t('Could not open the file'), { id: loading, description: e?.message });
     }
     return null;
 }
@@ -76,7 +87,7 @@ async function handleBackButton() {
     });
 }
 
-/* ---------- the website inside the app: handing over to the app's own POS ---------- */
+/* ---------- app version 1.0, which opens the website's pages: handing over to the app's own POS ---------- */
 
 /** Make sure the app's POS is signed in as this user in this store, with a token from this website session. */
 async function signInAppPos({ auth, store }) {
@@ -96,16 +107,16 @@ async function openAppPos(props, search = '') {
         window.location.href = appUrl(`index.html?pos${search.replace(/^\?/, '&')}`);
     } catch (error) {
         stop();
-        toast.error('Could not open the POS', { description: error.response?.data?.message ?? 'Check your internet connection and try again.' });
+        toast.error(t('Could not open the POS'), { description: error.response?.data?.message ?? t('Check your internet connection and try again.') });
     }
 }
 
 async function logOut() {
     const waiting = (await queuedFiles()).length;
     if (waiting && !(await confirmDialog({
-        title: `${waiting} sale${waiting === 1 ? ' is' : 's are'} not sent yet`,
-        description: 'Open the POS while connected to send them first. If you log out now, they stay on this device until someone signs in to the POS here again.',
-        confirmLabel: 'Log out anyway',
+        title: t('{{count}} sales are not sent yet', { count: waiting }),
+        description: t('Open the POS while connected to send them first. If you log out now, they stay on this device until someone signs in to the POS here again.'),
+        confirmLabel: t('Log out anyway'),
     }))) return;
     await endSession('/api/pos');
     loggingOut = true;
@@ -128,7 +139,7 @@ export function connectAppPos(initialPage) {
             window.location.replace(appUrl(`index.html?website=${encodeURIComponent(props.intended ?? '')}`));
         } else if (!usesAppPos(props)) {
             // nothing to hand over
-        } else if (component === 'Sales/Pos' || (component === 'Sales/PosLock' && !props.forJointEvent)) {
+        } else if ((component === 'Sales/Pos' && !props.joint) || (component === 'Sales/PosLock' && !props.forJointEvent)) {
             openAppPos(props, new URL(url, window.location.href).search);
         } else {
             // Another store or user since the POS was opened: let it follow.
@@ -151,7 +162,7 @@ export function connectAppPos(initialPage) {
     });
 }
 
-/** Called once at start-up, by the website and by the app's own POS. Does nothing in a browser. */
+/** Called once at start-up, by the website and by the app's own screens. Does nothing in a browser. */
 export function setupNativeApp(options = {}) {
     if (!isNativeApp) return;
     fileHeaders = options.fileHeaders ?? fileHeaders;

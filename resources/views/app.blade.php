@@ -13,6 +13,13 @@
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
         <meta name="apple-mobile-web-app-title" content="{{ config('app.name') }}">
 
+        @if (in_array($page['component'], ['Public/Landing', 'Public/Privacy']))
+            @php($name = $page['component'] === 'Public/Landing' ? 'landing' : 'privacy')
+            <link rel="alternate" hreflang="en" href="{{ route($name) }}">
+            <link rel="alternate" hreflang="ms" href="{{ route("{$name}.ms") }}">
+            <link rel="alternate" hreflang="x-default" href="{{ route($name) }}">
+        @endif
+
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
         <!-- Scripts -->

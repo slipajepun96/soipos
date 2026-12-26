@@ -12,7 +12,7 @@ class EnsureCompanyOwner
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        abort_unless($user?->is_active && $user->isOwner(), 403, 'Only the company owner can open this page.');
+        abort_unless($user?->is_active && $user->isOwner(), 403, __('Only the company owner can open this page.'));
 
         return $next($request);
     }

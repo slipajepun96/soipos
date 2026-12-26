@@ -53,7 +53,7 @@ class Product extends Model
     {
         $limit = Company::find(CurrentCompany::id())?->productLimit();
         if ($limit !== null && static::where('is_active', '1')->count() >= $limit) {
-            throw ValidationException::withMessages(['product_name' => "Your plan allows {$limit} products. Deactivate or delete one to add another."]);
+            throw ValidationException::withMessages(['product_name' => __('Your plan allows :limit products. Deactivate or delete one to add another.', ['limit' => $limit])]);
         }
     }
 
@@ -87,8 +87,8 @@ class Product extends Model
             }
             if ($product->isWeighed() ? abs($qty * 1000 - round($qty * 1000)) > 0.0001 : abs($qty - round($qty)) > 0.0001) {
                 throw ValidationException::withMessages(["{$prefix}.{$index}.{$field}" => $product->isWeighed()
-                    ? "{$product->product_name}: weight can have at most 3 decimals (grams)."
-                    : "{$product->product_name} is sold by unit: enter a whole number."]);
+                    ? __(':product: weight can have at most 3 decimals (grams).', ['product' => $product->product_name])
+                    : __(':product is sold by unit: enter a whole number.', ['product' => $product->product_name])]);
             }
         }
     }

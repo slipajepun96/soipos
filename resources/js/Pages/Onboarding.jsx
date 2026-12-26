@@ -5,10 +5,11 @@ import { Button } from '@/Components/ui/button';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const TYPES = [
-    { key: 'retail', icon: ShoppingBasket, title: 'Mini market or shop', text: 'Customers bring items to the counter and pay straight away.' },
-    { key: 'restaurant', icon: UtensilsCrossed, title: 'Restaurant or cafe', text: 'Customers sit at a table, order through a waiter or a QR code, and pay at the end.' },
+    { key: 'retail', icon: ShoppingBasket, title: t('Mini market or shop'), text: t('Customers bring items to the counter and pay straight away.') },
+    { key: 'restaurant', icon: UtensilsCrossed, title: t('Restaurant or cafe'), text: t('Customers sit at a table, order through a waiter or a QR code, and pay at the end.') },
 ];
 
 /** First screen after sign-up. The answer decides how selling works. */
@@ -24,15 +25,15 @@ export default function Onboarding() {
 
     return (
         <GuestLayout>
-            <Head title="Welcome" />
+            <Head title={t('Welcome')} />
             <form onSubmit={submit} className="mx-auto w-full max-w-3xl space-y-8 py-10 md:py-16">
                 <div className="space-y-2">
-                    <p className="text-muted-foreground">Welcome, {user.name.split(' ')[0]}</p>
-                    <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">What kind of business is {company?.name ?? 'yours'}?</h1>
-                    <p className="text-muted-foreground">We set up the POS to match. You can change this later in Settings.</p>
+                    <p className="text-muted-foreground">{t('Welcome, {{name}}', { name: user.name.split(' ')[0] })}</p>
+                    <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">{company?.name ? t('What kind of business is {{name}}?', { name: company.name }) : t('What kind of business is yours?')}</h1>
+                    <p className="text-muted-foreground">{t('We set up the POS to match. You can change this later in Settings.')}</p>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2" role="radiogroup" aria-label="Type of business">
+                <div className="grid gap-4 sm:grid-cols-2" role="radiogroup" aria-label={t('Type of business')}>
                     {TYPES.map(({ key, icon: Icon, title, text }) => {
                         const chosen = form.data.business_type === key;
                         return (
@@ -50,16 +51,16 @@ export default function Onboarding() {
 
                 {restaurant && (
                     <div className="space-y-2 rounded-xl border bg-background p-6">
-                        <Label htmlFor="tables">How many tables do you have?</Label>
+                        <Label htmlFor="tables">{t('How many tables do you have?')}</Label>
                         <Input id="tables" type="number" inputMode="numeric" min="0" max="100" className="max-w-32 text-lg" value={form.data.tables} onChange={(e) => form.setData('tables', e.target.value)} />
-                        <p className="text-sm text-muted-foreground">We number them 1, 2, 3 and make a QR code for each. Rename, add or remove tables any time.</p>
+                        <p className="text-sm text-muted-foreground">{t('We number them 1, 2, 3. Rename, add or remove tables any time in Settings.')}</p>
                         {form.errors.tables && <p className="text-sm text-destructive">{form.errors.tables}</p>}
                     </div>
                 )}
 
                 {form.errors.business_type && <p className="text-sm text-destructive">{form.errors.business_type}</p>}
                 <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={!form.data.business_type || form.processing}>
-                    {form.processing && <Loader2 className="animate-spin" />}Continue
+                    {form.processing && <Loader2 className="animate-spin" />}{t('Continue')}
                 </Button>
             </form>
         </GuestLayout>

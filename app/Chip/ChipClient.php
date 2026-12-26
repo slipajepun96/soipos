@@ -45,7 +45,7 @@ class ChipClient
     {
         $body = $this->send($call)->json();
 
-        return is_array($body) ? $body : throw new ChipException('CHIP gave an answer that could not be read. Try again.');
+        return is_array($body) ? $body : throw new ChipException(__('CHIP gave an answer that could not be read. Try again.'));
     }
 
     private function send(callable $call): Response
@@ -53,16 +53,16 @@ class ChipClient
         try {
             $response = $call($this->http());
         } catch (ConnectionException) {
-            throw new ChipException('Could not reach CHIP. Check the connection and try again.');
+            throw new ChipException(__('Could not reach CHIP. Check the connection and try again.'));
         }
         if ($response->successful()) {
             return $response;
         }
 
         throw new ChipException(match (true) {
-            in_array($response->status(), [401, 403], true) => 'CHIP refused the secret key.',
-            $response->status() >= 500 => 'CHIP has a problem right now. Try again in a moment.',
-            default => 'CHIP refused this: '.(self::reason($response->json()) ?: "error {$response->status()}").'.',
+            in_array($response->status(), [401, 403], true) => __('CHIP refused the secret key.'),
+            $response->status() >= 500 => __('CHIP has a problem right now. Try again in a moment.'),
+            default => __('CHIP refused this: :reason.', ['reason' => self::reason($response->json()) ?: "error {$response->status()}"]),
         });
     }
 

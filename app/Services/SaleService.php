@@ -76,11 +76,11 @@ class SaleService
     public static function attributes(): array
     {
         return [
-            'items' => 'items',
-            'customer_name' => 'customer name',
-            'customer_phone' => 'phone number',
-            'payment_amount' => 'amount paid',
-            'sales_event_id' => 'event',
+            'items' => __('items'),
+            'customer_name' => __('customer name'),
+            'customer_phone' => __('phone number'),
+            'payment_amount' => __('amount paid'),
+            'sales_event_id' => __('event'),
         ];
     }
 
@@ -96,7 +96,7 @@ class SaleService
         $payLater = (bool) ($data['pay_later'] ?? false);
 
         if ($payLater && !$allowsCredit) {
-            throw ValidationException::withMessages(['pay_later' => 'Pay later is only available for invoices.']);
+            throw ValidationException::withMessages(['pay_later' => __('Pay later is only available for invoices.')]);
         }
 
         return DB::transaction(function () use ($data, $type, $allowsCredit, $payLater, $resolved) {
@@ -121,7 +121,7 @@ class SaleService
             } elseif ($allowsCredit && isset($data['payment_amount'])) {
                 $paidNow = round((float) $data['payment_amount'], 2); // deposit / partial
                 if ($paidNow > $total) {
-                    throw ValidationException::withMessages(['payment_amount' => 'Amount paid cannot be more than the total.']);
+                    throw ValidationException::withMessages(['payment_amount' => __('Amount paid cannot be more than the total.')]);
                 }
             } else {
                 $paidNow = $total;
@@ -131,7 +131,7 @@ class SaleService
             if ($method === 'Cash' && isset($data['amount_tendered'])) {
                 $tendered = round((float) $data['amount_tendered'], 2);
                 if ($tendered < $paidNow) {
-                    throw ValidationException::withMessages(['amount_tendered' => 'Cash received is less than the amount due.']);
+                    throw ValidationException::withMessages(['amount_tendered' => __('Cash received is less than the amount due.')]);
                 }
             }
 
@@ -216,15 +216,15 @@ class SaleService
         $validated = Validator::validate($input, [
             'reason' => ['required', 'string', 'max:255'],
             'manager_code' => ['required', 'string', 'max:100'],
-        ], ['manager_code.required' => 'A store manager must scan their code.']);
+        ], ['manager_code.required' => __('A store manager must scan their code.')]);
         $approver = User::voidApprover($validated['manager_code'], CurrentCompany::id(), CurrentStore::id())
-            ?? throw ValidationException::withMessages(['manager_code' => 'This is not the code of a manager of this store.']);
+            ?? throw ValidationException::withMessages(['manager_code' => __('This is not the code of a manager of this store.')]);
         $voidedBy = $approver->name.($approver->is($requester) ? '' : " (asked by {$requester->name})");
 
         DB::transaction(function () use ($sale, $validated, $voidedBy) {
             $sale = Sale::lockForUpdate()->findOrFail($sale->id);
             if ($sale->status === 'voided') {
-                throw ValidationException::withMessages(['reason' => 'This sale is already voided.']);
+                throw ValidationException::withMessages(['reason' => __('This sale is already voided.')]);
             }
 
             $doc = $sale->stock_doc_num
@@ -255,11 +255,11 @@ class SaleService
     public static function amendBlocker(Sale $sale): ?string
     {
         return match (true) {
-            $sale->document_type !== 'invoice' => "{$sale->receipt_no} is a cash sale. Void it and sell again instead.",
-            $sale->status === 'voided' => "{$sale->receipt_no} has been voided.",
-            $sale->joint_checkout_id !== null => "{$sale->receipt_no} is part of a joint sale.",
+            $sale->document_type !== 'invoice' => __(':receipt_no is a cash sale. Void it and sell again instead.', ['receipt_no' => $sale->receipt_no]),
+            $sale->status === 'voided' => __(':receipt_no has been voided.', ['receipt_no' => $sale->receipt_no]),
+            $sale->joint_checkout_id !== null => __(':receipt_no is part of a joint sale.', ['receipt_no' => $sale->receipt_no]),
             Product::whereIn('id', $sale->items->pluck('product_id')->unique())->count() < $sale->items->pluck('product_id')->unique()->count()
-                => "A product on {$sale->receipt_no} no longer exists. Void the invoice and issue a new one instead.",
+                => __('A product on :receipt_no no longer exists. Void the invoice and issue a new one instead.', ['receipt_no' => $sale->receipt_no]),
             default => null,
         };
     }
@@ -286,8 +286,7 @@ class SaleService
             $total = round($priced['total'] + $rounding, 2);
             self::assertExpectedTotal($data, $total);
             if ($sale->amount_paid - $total > 0.004) {
-                throw ValidationException::withMessages(['expected_total' => 'RM '.number_format($sale->amount_paid, 2)
-                    .' is already paid, which is more than the new total. Refund the customer and remove the payment first.']);
+                throw ValidationException::withMessages(['expected_total' => __('RM :amount is already paid, which is more than the new total. Refund the customer and remove the payment first.', ['amount' => number_format($sale->amount_paid, 2)])]);
             }
 
             $sale->startNewVersion((int) $data['version'], $data['reason']);
@@ -386,7 +385,7 @@ class SaleService
             $order = Preorder::with('lines', 'session')->lockForUpdate()->findOrFail($order->id);
             if ($order->status !== 'pending') {
                 throw ValidationException::withMessages([
-                    'preorder' => "Order {$order->order_no} is already {$order->status}.",
+                    'preorder' => __('Order :order_no is already :status.', ['order_no' => $order->order_no, 'status' => __($order->status)]),
                 ]);
             }
 
@@ -395,7 +394,7 @@ class SaleService
                 $product = $line->product_id ? $products->get($line->product_id) : null; // null = untracked item
                 if ($line->product_id && !$product) {
                     throw ValidationException::withMessages([
-                        'preorder' => "A product on order {$order->order_no} no longer exists.",
+                        'preorder' => __('A product on order :order_no no longer exists.', ['order_no' => $order->order_no]),
                     ]);
                 }
                 $stockQty = round($line->quantity * $line->unit_quantity, 4);
@@ -457,7 +456,7 @@ class SaleService
         $subtotal = round(collect($resolved)->sum('line_total'), 2);
         $discount = round((float) ($data['discount'] ?? 0), 2);
         if ($discount > $subtotal) {
-            throw ValidationException::withMessages(['discount' => 'Discount cannot be more than the subtotal.']);
+            throw ValidationException::withMessages(['discount' => __('Discount cannot be more than the subtotal.')]);
         }
         $tax ??= Tax::current();
         $tax['inclusive'] = $data['tax_inclusive'] ?? $tax['inclusive'];
@@ -500,8 +499,7 @@ class SaleService
     public static function assertExpectedTotal(array $data, float $total): void
     {
         if (isset($data['expected_total']) && abs((float) $data['expected_total'] - $total) > 0.004) {
-            throw ValidationException::withMessages(['expected_total' => 'The total is now RM '.number_format($total, 2)
-                .' because the tax or service charge settings changed. Refresh the page and try again.']);
+            throw ValidationException::withMessages(['expected_total' => __('The total is now RM :total because the tax or service charge settings changed. Refresh the page and try again.', ['total' => number_format($total, 2)])]);
         }
     }
 
@@ -538,11 +536,11 @@ class SaleService
     private function recordPayment(Sale $sale, array $data): void
     {
         if ($sale->status === 'voided') {
-            throw ValidationException::withMessages(['amount' => 'This sale has been voided.']);
+            throw ValidationException::withMessages(['amount' => __('This sale has been voided.')]);
         }
         if ((float) $data['amount'] - $sale->balance_due > 0.004) {
             throw ValidationException::withMessages([
-                'amount' => 'Amount is more than the balance due (RM ' . number_format($sale->balance_due, 2) . ').',
+                'amount' => __('Amount is more than the balance due (RM :amount).', ['amount' => number_format($sale->balance_due, 2)]),
             ]);
         }
 

@@ -8,47 +8,46 @@ import { formatMoney } from '@/lib/format';
 import { isNativeApp } from '@/lib/native';
 import { isBusiness } from '@/lib/plans';
 import { cn } from '@/lib/utils';
-
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+import { numberLocale, t } from '@/lib/i18n';
 
 function sections(s, isOwner, business) {
     return [
         {
-            title: 'POS', route: 'sales.pos', icon: ShoppingCart, primary: true,
-            description: 'Sell, scan barcodes and take payment.',
-            stat: business && `Today: RM ${formatMoney(s.today_total)} · ${plural(s.today_count, 'sale')}`,
+            title: t('POS'), route: 'sales.pos', icon: ShoppingCart, primary: true,
+            description: t('Sell, scan barcodes and take payment.'),
+            stat: business && t('Today: RM {{total}} · {{count}} sales', { total: formatMoney(s.today_total), count: s.today_count }),
         },
         ...(business ? [{
-            title: 'Sales', route: 'sales.index', icon: Receipt,
-            description: 'Cash sales and invoices, reprint or void.',
-            stat: `${plural(s.sales_count, 'sale')} recorded`,
+            title: t('Sales'), route: 'sales.index', icon: Receipt,
+            description: t('Cash sales and invoices, reprint or void.'),
+            stat: t('{{count}} sales recorded', { count: s.sales_count }),
         },
         {
-            title: 'Pre-orders', route: 'preorders.index', icon: ClipboardList,
-            description: 'Order forms, packing slips and pickups.',
-            stat: `${s.pending_preorders} to collect · ${plural(s.open_preorder_forms, 'open form')}`,
+            title: t('Pre-orders'), route: 'preorders.index', icon: ClipboardList,
+            description: t('Order forms, packing slips and pickups.'),
+            stat: `${t('{{number}} to collect', { number: s.pending_preorders })} · ${t('{{count}} open forms', { count: s.open_preorder_forms })}`,
             alert: s.pending_preorders > 0,
         },
         {
-            title: 'Quotes & Invoices', route: 'sales.invoices.index', icon: FileText,
-            description: 'Credit sales and payments received.',
-            stat: s.unpaid_invoices ? `${s.unpaid_invoices} unpaid · RM ${formatMoney(s.unpaid_total)}` : 'All paid',
+            title: t('Quotes & Invoices'), route: 'sales.invoices.index', icon: FileText,
+            description: t('Credit sales and payments received.'),
+            stat: s.unpaid_invoices ? t('{{number}} unpaid · RM {{total}}', { number: s.unpaid_invoices, total: formatMoney(s.unpaid_total) }) : t('All paid'),
             alert: s.unpaid_invoices > 0,
         },
         {
-            title: 'Events', route: 'sales.events.index', icon: CalendarDays,
-            description: 'Booths and bazaars with their own report.',
-            stat: s.open_events ? `${plural(s.open_events, 'event')} open` : 'No open events',
+            title: t('Events'), route: 'sales.events.index', icon: CalendarDays,
+            description: t('Booths and bazaars with their own report.'),
+            stat: s.open_events ? t('{{count}} events open', { count: s.open_events }) : t('No open events'),
         }] : []),
         {
-            title: 'Inventory', route: 'inventory.index', icon: Boxes,
-            description: 'Stock, products and suppliers.',
-            stat: `${plural(s.products, 'product')} · ${plural(s.suppliers, 'supplier')}${s.low_stock ? ` · ${s.low_stock} low on stock` : ''}`,
+            title: t('Inventory'), route: 'inventory.index', icon: Boxes,
+            description: t('Stock, products and suppliers.'),
+            stat: [t('{{count}} products', { count: s.products }), t('{{count}} suppliers', { count: s.suppliers }), s.low_stock && t('{{number}} low on stock', { number: s.low_stock })].filter(Boolean).join(' · '),
             alert: s.low_stock > 0,
         },
         {
-            title: 'Settings', route: 'settings.edit', icon: Settings,
-            description: isOwner ? `Store details, stores, members${isNativeApp ? ' and tax' : ', tax and subscription'}.` : 'Store details printed on receipts.',
+            title: t('Settings'), route: 'settings.edit', icon: Settings,
+            description: isOwner ? (isNativeApp ? t('Store details, stores, members and tax.') : t('Store details, stores, members, tax and subscription.')) : t('Store details printed on receipts.'),
         },
     ];
 }
@@ -56,15 +55,15 @@ function sections(s, isOwner, business) {
 export default function Home({ stats }) {
     const { auth: { user }, store, company } = usePage().props;
     const hour = new Date().getHours();
-    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const greeting = hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
 
     return (
         <AuthenticatedLayout>
-            <Head title="Home" />
+            <Head title={t('Home')} />
             <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
                 <div>
                     <p className="text-sm text-muted-foreground">
-                        {new Date().toLocaleDateString('en-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                        {new Date().toLocaleDateString(numberLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                     </p>
                     <h1 className="text-2xl font-semibold tracking-tight">{greeting}, {user.name.split(' ')[0]}</h1>
                     {store && <p className="text-sm text-muted-foreground">{store.name}</p>}
@@ -73,12 +72,12 @@ export default function Home({ stats }) {
                 {company?.is_owner && !company.setup_done && (
                     <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <p className="font-semibold">Finish setting up your store</p>
-                            <p className="text-sm text-muted-foreground">Add a category and a product, then practise a sale.</p>
+                            <p className="font-semibold">{t('Finish setting up your store')}</p>
+                            <p className="text-sm text-muted-foreground">{t('Add a category and a product, then practise a sale.')}</p>
                         </div>
                         <div className="flex gap-2">
-                            <Button asChild><Link href={route('setup.show')}>Continue setup</Link></Button>
-                            <Button variant="ghost" onClick={() => router.post(route('setup.complete'), { next: 'home' })}>Dismiss</Button>
+                            <Button asChild><Link href={route('setup.show')}>{t('Continue setup')}</Link></Button>
+                            <Button variant="ghost" onClick={() => router.post(route('setup.complete'), { next: 'home' })}>{t('Dismiss')}</Button>
                         </div>
                     </div>
                 )}

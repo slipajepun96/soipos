@@ -24,6 +24,7 @@ import {
 } from "@/Components/ui/select"
 import { useForm } from '@inertiajs/react';
 import ProductImageInput from '@/Components/inventory/ProductImageInput';
+import { t } from '@/lib/i18n';
 // import { Input } from '@/Components/ui/input';
 // import { Label } from '@/Components/ui/label';
 
@@ -113,12 +114,12 @@ export default function AddProduct({ product_categories, suppliers, products = [
         <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
             <DialogTrigger asChild>
                 <PrimaryButton variant="outline" className=''>
-                    Add New Product
+                    {t('Add New Product')}
                 </PrimaryButton>
             </DialogTrigger>
             <DialogContent className="max-h-[92dvh] max-w-xl overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Add New Product</DialogTitle>
+                    <DialogTitle>{t('Add New Product')}</DialogTitle>
                     <DialogDescription>
                         {Object.keys(errors).length > 0 && (
                             <div className='bg-destructive/10 p-2 rounded rounded-lg text-destructive'>
@@ -132,7 +133,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                 <form onSubmit={submit}>
                     <div className="items-center space-y-2">
                         <div>
-                            <InputLabel htmlFor="product_image" value="Photo" />
+                            <InputLabel htmlFor="product_image" value={t('Photo')} />
                             <div className="mt-1">
                                 <ProductImageInput
                                     currentUrl={null}
@@ -147,7 +148,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     htmlFor="product_name"
                                     value={
                                         <>
-                                            Name of Product<span className="text-destructive">*</span>
+                                            {t('Name of Product')}<span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
@@ -168,7 +169,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                             </div>
                         </div>
                         <SoldByField data={data} setData={setData} />
-                        {data.sold_by !== 'weight' && <p className="text-xs text-muted-foreground">Size only describes one unit (e.g. 500 Milliliter bottle). Stock, sales and orders are always counted in units.</p>}
+                        {data.sold_by !== 'weight' && <p className="text-xs text-muted-foreground">{t('Size only describes one unit (e.g. 500 Milliliter bottle). Stock, sales and orders are always counted in units.')}</p>}
                         <div className="grid flex-1 gap-2 md:grid-cols-3">
                             {data.sold_by !== 'weight' && (<>
                             <div>
@@ -176,7 +177,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     htmlFor="product_num_of_measure"
                                     value={
                                         <>
-                                            Size<span className="text-destructive">*</span>
+                                            {t('Size')}<span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
@@ -200,7 +201,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     htmlFor="product_unit"
                                     value={
                                         <>
-                                            Size Unit<span className="text-destructive">*</span>
+                                            {t('Size Unit')}<span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
@@ -209,18 +210,18 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                         setData('product_unit', value)
                                 }>
                                     <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Select size unit" />
+                                        <SelectValue placeholder={t('Select size unit')} />
                                     </SelectTrigger>
                                     <SelectContent 
                                         id="product_unit"
                                         name="product_unit"
                                     >
-                                        <SelectItem value="KG">KG</SelectItem>
-                                        <SelectItem value="Gram">Gram</SelectItem>
-                                        <SelectItem value="Liter">Liter</SelectItem>
-                                        <SelectItem value="Milliliter">Milliliter</SelectItem>
-                                        <SelectItem value="Meter">Meter</SelectItem>
-                                        <SelectItem value="Unit">Unit</SelectItem>
+                                        <SelectItem value="KG">{t('KG')}</SelectItem>
+                                        <SelectItem value="Gram">{t('Gram')}</SelectItem>
+                                        <SelectItem value="Liter">{t('Liter')}</SelectItem>
+                                        <SelectItem value="Milliliter">{t('Milliliter')}</SelectItem>
+                                        <SelectItem value="Meter">{t('Meter')}</SelectItem>
+                                        <SelectItem value="Unit">{t('Unit')}</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <InputError
@@ -234,7 +235,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     htmlFor="product_price"
                                     value={
                                         <>
-                                            {data.sold_by === 'weight' ? 'Price per kg (RM)' : 'Sales Price (RM)'}<span className="text-destructive">*</span>
+                                            {data.sold_by === 'weight' ? t('Price per kg (RM)') : t('Sales Price (RM)')}<span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
@@ -260,7 +261,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     htmlFor="product_sku_code"
                                     value={
                                         <>
-                                            SKU Code
+                                            {t('SKU Code')}
                                             {/* <span className="text-destructive">*</span> */}
                                         </>
                                     }
@@ -285,7 +286,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     htmlFor="product_code"
                                     value={
                                         <>
-                                            Barcode
+                                            {t('Barcode')}
                                             {/* <span className="text-destructive">*</span> */}
                                         </>
                                     }
@@ -312,7 +313,7 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     htmlFor="product_category_id"
                                     value={
                                         <>
-                                            Product Category <span className="text-muted-foreground">(optional)</span>
+                                            {t('Product Category')} <span className="text-muted-foreground">({t('optional')})</span>
                                         </>
                                     }
                                 />
@@ -322,13 +323,13 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                         setData('product_category_id', value === NO_CATEGORY ? '' : value)
                                 }>
                                     <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Select Product Category" />
+                                        <SelectValue placeholder={t('Select Product Category')} />
                                     </SelectTrigger>
                                     <SelectContent 
                                         id="product_category_id"
                                         name="product_category_id"
                                     >
-                                        <SelectItem value={NO_CATEGORY}>No category</SelectItem>
+                                        <SelectItem value={NO_CATEGORY}>{t('No category')}</SelectItem>
                                         {product_categories.map((category) => (
                                             <SelectItem 
                                                 key={category.id}
@@ -382,11 +383,11 @@ export default function AddProduct({ product_categories, suppliers, products = [
                                     className="mt-2"
                                 />
                             </div> */}
-                            <TaxRateField value={data.tax_rate} onChange={(v) => setData('tax_rate', v)} error={errors.tax_rate} inherit="Same as category (standard rate %s)" />
+                            <TaxRateField value={data.tax_rate} onChange={(v) => setData('tax_rate', v)} error={errors.tax_rate} inherit={t('Same as category (standard rate %s)')} />
                             <TrackStockField data={data} setData={setData} errors={errors} products={products} />
                         </div>
                         <PrimaryButton disabled={processing}>
-                            Save
+                            {t('Save')}
                         </PrimaryButton>
                     </div>
                 </form>

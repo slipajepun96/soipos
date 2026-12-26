@@ -25,7 +25,7 @@ class OnboardingController extends Controller
         $data = $request->validate([
             'business_type' => ['required', Rule::in(Company::BUSINESS_TYPES)],
             'tables' => ['nullable', 'integer', 'min:0', 'max:100'],
-        ], ['business_type.required' => 'Choose what you run.'], ['tables' => 'number of tables']);
+        ], ['business_type.required' => __('Choose what you run.')], ['tables' => __('number of tables')]);
 
         $company = $this->company($request);
         $company->update(['business_type' => $data['business_type']]);

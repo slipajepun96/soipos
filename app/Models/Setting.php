@@ -37,7 +37,7 @@ class Setting extends Model
 
         $saved = Cache::rememberForever(self::cacheKey($storeId),
             fn () => DB::table('settings')->where('store_id', $storeId)->pluck('value', 'key')->all());
-        $defaults = ['store_name' => Store::whereKey($storeId)->value('name'), 'receipt_footer' => 'Thank you. Please come again.'];
+        $defaults = ['store_name' => Store::whereKey($storeId)->value('name'), 'receipt_footer' => __('Thank you. Please come again.')];
 
         return collect(self::STORE_KEYS)
             ->mapWithKeys(fn ($key) => [$key => array_key_exists($key, $saved) ? $saved[$key] : ($defaults[$key] ?? null)])

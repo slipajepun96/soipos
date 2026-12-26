@@ -6,6 +6,7 @@ import DatePicker from '@/Components/inventory/DatePicker';
 import DocumentForm from '@/Components/inventory/DocumentForm';
 import FormField from '@/Components/inventory/FormField';
 import LineItemsEditor, { emptyLine, linesPayload } from '@/Components/inventory/LineItemsEditor';
+import { t } from '@/lib/i18n';
 
 export default function AddDisposal({ products = [], availableStock = {} }) {
     const [lines, setLines] = useState([emptyLine()]);
@@ -21,25 +22,25 @@ export default function AddDisposal({ products = [], availableStock = {} }) {
 
     return (
         <DocumentForm
-            title="Item Disposal Note"
-            description="Write off damaged, expired or lost stock."
+            title={t('Item Disposal Note')}
+            description={t('Write off damaged, expired or lost stock.')}
             backHref={route('inventory.adjustment.index')}
             onSubmit={submit}
             processing={form.processing}
             canSubmit={lines.some((l) => l.product_id) && !overdrawn}
-            submitLabel="Save disposal"
+            submitLabel={t('Save disposal')}
             details={(
                 <>
-                    <FormField label="Disposal date" htmlFor="document_date" required error={form.errors.document_date}>
+                    <FormField label={t('Disposal date')} htmlFor="document_date" required error={form.errors.document_date}>
                         <DatePicker id="document_date" value={form.data.document_date} onChange={(v) => form.setData('document_date', v)} />
                     </FormField>
-                    <FormField label="Reason" htmlFor="remarks" required error={form.errors.remarks}>
+                    <FormField label={t('Reason')} htmlFor="remarks" required error={form.errors.remarks}>
                         <Textarea
                             id="remarks"
                             rows={1}
                             value={form.data.remarks}
                             onChange={(e) => form.setData('remarks', e.target.value)}
-                            placeholder="e.g. Expired, damaged in transit"
+                            placeholder={t('e.g. Expired, damaged in transit')}
                         />
                     </FormField>
                 </>

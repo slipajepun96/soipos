@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { errorMessage } from '@/lib/notifications';
+import { t } from '@/lib/i18n';
 
 const EVERY = 8000;
 
@@ -33,7 +34,7 @@ export function useTables(enabled) {
             if (newest.current !== null) {
                 const ordered = data.tables.filter((t) => t.last_qr_order > newest.current);
                 if (ordered.length) {
-                    toast.info(`New order: ${ordered.map((t) => `table ${t.name}`).join(', ')}`, { duration: 10000 });
+                    toast.info(t('New order: {{ordered}}', { ordered: ordered.map((table) => t('table {{name}}', { name: table.name })).join(', ') }), { duration: 10000 });
                     beep();
                 }
             }

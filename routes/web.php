@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\SupplierController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\PublicTableController;
 use App\Http\Controllers\PosTableController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\DiningTableController;
+use App\Http\Controllers\Company\BillingPaymentController;
 use App\Http\Controllers\Company\BillingProofController;
 use App\Http\Controllers\Company\CompanyController;
 use App\Http\Controllers\Company\CompanyStaffController;
@@ -44,6 +46,11 @@ use Inertia\Inertia;
 // Public homepage and privacy notice; the signed-in home screen is /home.
 Route::get('/', [LandingController::class, 'home'])->name('landing');
 Route::get('/privacy', [LandingController::class, 'privacy'])->name('privacy');
+Route::prefix('ms')->group(function () { // the same pages in Malay, for search engines and links
+    Route::get('/', [LandingController::class, 'home'])->name('landing.ms');
+    Route::get('/privacy', [LandingController::class, 'privacy'])->name('privacy.ms');
+});
+Route::put('/language', [LanguageController::class, 'update'])->middleware('throttle:30,1')->name('language.update');
 Route::get('/home', HomeController::class)->middleware(['auth', 'store', 'subscribed', 'role.allowed'])->name('dashboard');
 
 
@@ -86,7 +93,7 @@ Route::post('/t/{token}', [PublicTableController::class, 'store'])->middleware('
 // Where CHIP's payment page ends; the POS itself asks CHIP whether it was paid.
 Route::get('/chip/done', fn (Request $request) => view('chip-done', ['failed' => $request->boolean('failed')]))->name('chip.done');
 
-// Subscription payment notifications from the online gateway (unused with manual payments).
+// Subscription payment notifications from Stripe (unused with manual payments).
 Route::post('/billing/webhook', fn (Request $request, PaymentGateway $gateway) => $gateway->handleWebhook($request))->name('billing.webhook');
 
 // Company owner: stores, staff and subscription. Opens without a store, and while unpaid.
@@ -103,6 +110,10 @@ Route::middleware(['auth', 'owner'])->prefix('company')->name('company.')->group
     Route::put('/staff/{user}', [CompanyStaffController::class, 'update'])->name('staff.update');
     Route::post('/staff/{user}/code', [CompanyStaffController::class, 'renewCode'])->name('staff.code');
     Route::delete('/staff/{user}', [CompanyStaffController::class, 'destroy'])->name('staff.destroy');
+    Route::post('/invoices/{invoice}/pay', [BillingPaymentController::class, 'pay'])->name('invoices.pay');
+    Route::get('/billing/return', [BillingPaymentController::class, 'returned'])->name('billing.return');
+    Route::delete('/billing/card', [BillingPaymentController::class, 'forgetCard'])->name('billing.card.destroy');
+    Route::put('/stores/{store}/qr-ordering', [BillingPaymentController::class, 'qrOrdering'])->name('stores.qr');
     Route::post('/invoices/{invoice}/proof', [BillingProofController::class, 'store'])->name('invoices.proof.store');
 });
 // Transfer slip: the company owner or a master admin.

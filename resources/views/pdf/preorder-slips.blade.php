@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
-    <title>Order slips — {{ $session->name }}</title>
+    <title>{{ __('Order slips — :name', ['name' => $session->name]) }}</title>
     @php
         $money = fn ($v) => number_format((float) $v, 2);
     @endphp
@@ -59,7 +59,7 @@
                 <tr>
                     <td style="width: 58%">
                         @include('pdf.partials.logo', ['shop' => $shop, 'width' => 90, 'height' => 28, 'gap' => 3])
-                        <div class="shop muted">{{ $shop['store_name'] }} · Pre-order</div>
+                        <div class="shop muted">{{ $shop['store_name'] }} · {{ __('Pre-order') }}</div>
                         <div class="name">{{ $order->customer_name }}</div>
                         <div class="phone">{{ $order->customer_phone }}</div>
                         @if ($order->customer_address)
@@ -70,14 +70,14 @@
                         <div class="order-no">{{ $order->order_no }}</div>
                         <div>
                             @if ($order->status === 'cancelled')
-                                <span class="stamp">CANCELLED</span>
+                                <span class="stamp">{{ __('CANCELLED') }}</span>
                             @elseif ($order->status === 'collected')
-                                <span class="stamp">COLLECTED</span>
+                                <span class="stamp">{{ __('COLLECTED') }}</span>
                             @else
-                                <span class="stamp">TO PAY RM {{ $money($order->total) }}</span>
+                                <span class="stamp">{{ __('TO PAY RM :total', ['total' => $money($order->total)]) }}</span>
                             @endif
                         </div>
-                        <div class="muted" style="margin-top: 4px">Ordered {{ $order->created_at->format('d/m/Y H:i') }}</div>
+                        <div class="muted" style="margin-top: 4px">{{ __('Ordered :created_at', ['created_at' => $order->created_at->format('d/m/Y H:i')]) }}</div>
                     </td>
                 </tr>
             </table>
@@ -85,16 +85,16 @@
             <table class="meta">
                 <tr>
                     <td style="width: 30%">
-                        <div class="label">Pickup</div>
-                        <div class="bold">{{ $session->pickup_date?->format('D, d/m/Y') ?? '—' }}</div>
+                        <div class="label">{{ __('Pickup') }}</div>
+                        <div class="bold">{{ $session->pickup_date?->translatedFormat('D, d/m/Y') ?? '—' }}</div>
                         @if ($session->pickup_time)<div>{{ $session->pickup_time }}</div>@endif
                     </td>
                     <td style="width: 42%">
-                        <div class="label">Location</div>
+                        <div class="label">{{ __('Location') }}</div>
                         <div>{{ $location ?: '—' }}</div>
                     </td>
                     <td class="right">
-                        <div class="label">Session</div>
+                        <div class="label">{{ __('Session') }}</div>
                         <div>{{ $session->name }}</div>
                     </td>
                 </tr>
@@ -103,10 +103,10 @@
             <table class="items">
                 <thead>
                     <tr>
-                        <th style="width: 50px">Qty</th>
-                        <th>Item</th>
-                        <th class="right" style="width: 70px">Price (RM)</th>
-                        <th class="right" style="width: 80px">Amount (RM)</th>
+                        <th style="width: 50px">{{ __('Qty') }}</th>
+                        <th>{{ __('Item') }}</th>
+                        <th class="right" style="width: 70px">{{ __('Price (RM)') }}</th>
+                        <th class="right" style="width: 80px">{{ __('Amount (RM)') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -125,16 +125,16 @@
                 <tr class="due">
                     <td style="width: 62%">
                         @if ($order->notes)
-                            <div class="notes" style="font-size: 10px; font-weight: normal"><span class="label">Customer note</span><br>{{ $order->notes }}</div>
+                            <div class="notes" style="font-size: 10px; font-weight: normal"><span class="label">{{ __('Customer note') }}</span><br>{{ $order->notes }}</div>
                         @endif
                     </td>
-                    <td>Total</td>
+                    <td>{{ __('Total') }}</td>
                     <td class="right">RM {{ $money($order->total) }}</td>
                 </tr>
             </table>
         </div>
     @empty
-        <div class="empty">No orders to print.</div>
+        <div class="empty">{{ __('No orders to print.') }}</div>
     @endforelse
 </body>
 </html>

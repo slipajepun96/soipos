@@ -121,7 +121,7 @@ class AdminCompanyController extends Controller
             User::whereKey($company->owner_id)->update(['role' => 'owner']);
         }
 
-        return back()->with(['type' => 'success', 'message' => "{$company->name} saved. Status: {$company->fresh()->billingStatus()}."]);
+        return back()->with(['type' => 'success', 'message' => __(':name saved. Status: :status.', ['name' => $company->name, 'status' => __($company->fresh()->billingStatus())])]);
     }
 
     /** The merchant's own CHIP account, for a DuitNow QR per sale at the POS. Checked with CHIP before it is saved. */
@@ -132,12 +132,12 @@ class AdminCompanyController extends Controller
             'enabled' => ['required', 'boolean'],
             'brand_id' => ['nullable', 'uuid', 'required_if:enabled,true'],
             'secret_key' => ['nullable', 'string', 'max:500', Rule::requiredIf($request->boolean('enabled') && empty($saved['secret_key']))],
-        ], [], ['brand_id' => 'brand ID', 'secret_key' => 'secret key']);
+        ], [], ['brand_id' => __('brand ID'), 'secret_key' => __('secret key')]);
 
         if (! $data['enabled']) {
             $company->update(['chip_enabled' => false]);
 
-            return back()->with(['type' => 'success', 'message' => "CHIP payments are off for {$company->name}."]);
+            return back()->with(['type' => 'success', 'message' => __('CHIP payments are off for :name.', ['name' => $company->name])]);
         }
         try {
             $settings = $chip->connect($data['brand_id'], trim($data['secret_key'] ?? '') ?: $saved['secret_key']);
@@ -146,7 +146,7 @@ class AdminCompanyController extends Controller
         }
         $company->update(['chip_enabled' => true, 'chip_settings' => $settings]);
 
-        return back()->with(['type' => 'success', 'message' => "CHIP accepted the keys. {$company->name} can now take DuitNow QR at the POS."]);
+        return back()->with(['type' => 'success', 'message' => __('CHIP accepted the keys. :name can now take DuitNow QR at the POS.', ['name' => $company->name])]);
     }
 
     /** Add a store for the company without charging for this month (included from the next bill). */
@@ -156,7 +156,7 @@ class AdminCompanyController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'short_code' => ['nullable', 'string', 'regex:'.Store::SHORT_CODE_PATTERN, Rule::unique('stores', 'short_code')],
-        ], ['short_code.regex' => 'Short code must be 2–6 capital letters or numbers, starting with a letter (e.g. KTN).']);
+        ], ['short_code.regex' => __('Short code must be 2–6 capital letters or numbers, starting with a letter (e.g. KTN).')]);
 
         $store = DB::transaction(function () use ($company, $data) {
             $store = $this->billing->createStore($company, $data['name'], $data['short_code'] ?: null);
@@ -165,6 +165,6 @@ class AdminCompanyController extends Controller
             return $store;
         });
 
-        return back()->with(['type' => 'success', 'message' => "Store \"{$store->name}\" added to {$company->name} (not charged this month)."]);
+        return back()->with(['type' => 'success', 'message' => __('Store ":name" added to :name2 (not charged this month).', ['name' => $store->name, 'name2' => $company->name])]);
     }
 }

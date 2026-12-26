@@ -14,6 +14,7 @@ import {
 } from '@/Components/ui/dialog';
 
 import { useForm } from '@inertiajs/react';
+import { t } from '@/lib/i18n';
 
 
 export default function DeleteProduct({ product }) {
@@ -75,12 +76,12 @@ export default function DeleteProduct({ product }) {
         <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
             <DialogTrigger asChild>
                 <PrimaryButton variant="outline" className=''>
-                    Delete
+                    {t('Delete')}
                 </PrimaryButton>
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Delete Product ?</DialogTitle>
+                    <DialogTitle>{t('Delete Product ?')}</DialogTitle>
                 </DialogHeader>
                 <div className="items-center space-y-2">
                     <div className="grid flex-1 gap-2">
@@ -93,19 +94,19 @@ export default function DeleteProduct({ product }) {
                                     </>
                                 }
                             /> */}
-                            {data.product_name} {product.product_num_of_measure} {product.product_unit}
+                            {data.product_name} {product.product_num_of_measure} {t(product.product_unit)}
                         </div>
-                        <div className='text-base p-3 border bg-muted text-foreground rounded-sm'>Delete the product only if there is no other data associated with it. Otherwise, select Deactivate.</div>
+                        <div className='text-base p-3 border bg-muted text-foreground rounded-sm'>{t('Delete the product only if there is no other data associated with it. Otherwise, select Deactivate.')}</div>
                     </div>
                     <div className='flex gap-2'>
                         <form onSubmit={handleDeactivate} className='flex gap-2'>
                             <PrimaryButton disabled={processing} className=''>
-                                Deactivate
+                                {t('Deactivate')}
                             </PrimaryButton>
                         </form>
                         <form onSubmit={handleDelete} className='flex gap-2'>
                             <PrimaryButton disabled={processing} className='bg-destructive hover:bg-destructive/90'>
-                                Delete
+                                {t('Delete')}
                             </PrimaryButton>
                         </form>
                     </div>

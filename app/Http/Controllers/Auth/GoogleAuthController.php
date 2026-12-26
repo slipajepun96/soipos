@@ -23,7 +23,7 @@ class GoogleAuthController extends Controller
     public function redirect(Request $request): RedirectResponse
     {
         if (! config('services.google.client_id') || ! config('services.google.client_secret')) {
-            return $this->fail('Sign in with Google is not set up yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the .env file.');
+            return $this->fail(__('Sign in with Google is not set up yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the .env file.'));
         }
 
         return Socialite::driver('google')
@@ -35,7 +35,7 @@ class GoogleAuthController extends Controller
     public function callback(Request $request): RedirectResponse
     {
         if ($request->has('error')) { // e.g. pressed Cancel on Google's page
-            return $this->fail('Google sign-in was cancelled.');
+            return $this->fail(__('Google sign-in was cancelled.'));
         }
 
         try {
@@ -47,12 +47,12 @@ class GoogleAuthController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return $this->fail('Google sign-in failed: '.$this->describe($e));
+            return $this->fail(__('Google sign-in failed: :reason', ['reason' => $this->describe($e)]));
         }
 
         $email = strtolower((string) $google->getEmail());
         if ($email === '' || (($google->user['email_verified'] ?? true) === false)) {
-            return $this->fail('Your Google account has no verified email address.');
+            return $this->fail(__('Your Google account has no verified email address.'));
         }
 
         // Match the linked Google id first, then the email.
@@ -61,7 +61,7 @@ class GoogleAuthController extends Controller
 
         if (! $user || ! $user->is_master_admin || ! $user->is_active
             || ($user->google_id && $user->google_id !== $google->getId())) {
-            return $this->fail("This Google account ({$email}) is not a master admin. Store users log in with email and password.");
+            return $this->fail(__('This Google account (:email) is not a master admin. Store users log in with email and password.', ['email' => $email]));
         }
 
         $user->forceFill([
@@ -82,8 +82,7 @@ class GoogleAuthController extends Controller
     {
         // Session lost between leaving for Google and coming back (state mismatch); it has no message of its own.
         if ($e instanceof InvalidStateException) {
-            return '[InvalidStateException] The sign-in session was lost or expired (state mismatch). '
-                .'Start again from the login page, and make sure cookies are allowed.';
+            return '[InvalidStateException] '.__('The sign-in session was lost or expired (state mismatch). Start again from the login page, and make sure cookies are allowed.');
         }
 
         $message = $e->getMessage() ?: 'no message';

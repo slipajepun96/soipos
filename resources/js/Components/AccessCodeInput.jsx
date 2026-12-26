@@ -4,6 +4,7 @@ import BarcodeScannerDialog from '@/Components/sales/BarcodeScannerDialog';
 import { Button } from '@/Components/ui/button';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
+import { t } from '@/lib/i18n';
 
 /**
  * Scan a personal code: a USB / Bluetooth scanner types it and presses Enter, or use the
@@ -35,21 +36,21 @@ export default function AccessCodeInput({ label, hint, error, busy = false, onCo
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); send(value); } }}
-                    placeholder="Scan now"
+                    placeholder={t('Scan now')}
                     className="h-11 text-base [-webkit-text-security:disc]"
                     aria-invalid={Boolean(error)}
                 />
-                <Button type="button" variant="outline" className="h-11" onClick={() => setCamera(true)}><Camera />Camera</Button>
+                <Button type="button" variant="outline" className="h-11" onClick={() => setCamera(true)}><Camera />{t('Camera')}</Button>
             </div>
             {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : hint && <p className="text-sm text-muted-foreground">{hint}</p>}
 
             <BarcodeScannerDialog
                 single
-                title="Scan code"
-                description="Point the camera at the QR code on the card."
+                title={t('Scan code')}
+                description={t('Point the camera at the QR code on the card.')}
                 open={camera}
                 onOpenChange={setCamera}
-                onDetected={(code) => { send(code); return { ok: true, message: 'Code scanned' }; }}
+                onDetected={(code) => { send(code); return { ok: true, message: t('Code scanned') }; }}
             />
         </div>
     );

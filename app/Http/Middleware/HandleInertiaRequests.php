@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\AppPages;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -19,7 +20,8 @@ class HandleInertiaRequests extends Middleware
      */
     public function version(Request $request): ?string
     {
-        return parent::version($request);
+        // The phone app has its own copy of the screens: a new website build must not make it reload.
+        return AppPages::token($request) === null ? parent::version($request) : null;
     }
 
     /**
@@ -31,6 +33,7 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
+            'locale' => app()->getLocale(),
             'auth' => [
                 'user' => $request->user(),
             ],

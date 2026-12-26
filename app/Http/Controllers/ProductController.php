@@ -73,7 +73,7 @@ class ProductController extends Controller
                 $product->save();
                 $this->syncBundle($product, $components);
             });
-            return Redirect::route('product.index')->with('success', 'Product added successfully.');
+            return Redirect::route('product.index')->with('success', __('Product added successfully.'));
         }
         catch (\Throwable $e) {
             return $this->failed($e, 'save the product');
@@ -117,7 +117,7 @@ class ProductController extends Controller
             });
 
             return redirect()->back()->with([
-                'message' => 'Product updated successfully',
+                'message' => __('Product updated successfully'),
                 'type' => 'success',
             ]);
         }
@@ -133,7 +133,7 @@ class ProductController extends Controller
         $product->is_active = '0';
         $product->save();
 
-        return Redirect::route('product.index')->with('success', 'Product deactivated successfully.');
+        return Redirect::route('product.index')->with('success', __('Product deactivated successfully.'));
     }
 
     public function deleteProduct(Request $request): RedirectResponse
@@ -143,7 +143,7 @@ class ProductController extends Controller
             $image = $product->product_img_address;
             $usedIn = ProductBundleItem::where('component_product_id', $product->id)->exists();
             if ($usedIn) {
-                throw ValidationException::withMessages(['error' => "{$product->product_name} is an item in a Bakul. Remove it from the Bakul first."]);
+                throw ValidationException::withMessages(['error' => __(':product is an item in a Bakul. Remove it from the Bakul first.', ['product' => $product->product_name])]);
             }
             DB::transaction(function () use ($product) {
                 $product->bundleItems()->delete();
@@ -152,7 +152,7 @@ class ProductController extends Controller
 
             $this->deleteImage($image);
             return redirect()->back()->with([
-                'message' => 'Deleted Successfully',
+                'message' => __('Deleted Successfully'),
                 'type' => 'success'
             ]);
         } catch (\Throwable $e) {
@@ -197,20 +197,20 @@ class ProductController extends Controller
                 ->where(fn ($q) => $q->where('is_bundle', false))],
             'bundle_items.*.quantity' => ['required', 'numeric', 'min:0.001'],
         ], [
-            'bundle_items.required' => 'Add at least one item to the Bakul.',
-            'bundle_items.min' => 'Add at least one item to the Bakul.',
-            'bundle_items.*.product_id.required' => 'Choose a product for each Bakul item.',
-            'bundle_items.*.product_id.distinct' => 'Each product can only be listed once in the Bakul.',
-            'bundle_items.*.product_id.exists' => 'A Bakul item must be a normal product (not another Bakul).',
-            'bundle_items.*.quantity.min' => 'Each Bakul item needs a quantity.',
+            'bundle_items.required' => __('Add at least one item to the Bakul.'),
+            'bundle_items.min' => __('Add at least one item to the Bakul.'),
+            'bundle_items.*.product_id.required' => __('Choose a product for each Bakul item.'),
+            'bundle_items.*.product_id.distinct' => __('Each product can only be listed once in the Bakul.'),
+            'bundle_items.*.product_id.exists' => __('A Bakul item must be a normal product (not another Bakul).'),
+            'bundle_items.*.quantity.min' => __('Each Bakul item needs a quantity.'),
         ]);
 
         if ($product) {
             if (collect($request->input('bundle_items'))->contains('product_id', $product->id)) {
-                throw ValidationException::withMessages(['bundle_items' => 'A Bakul cannot contain itself.']);
+                throw ValidationException::withMessages(['bundle_items' => __('A Bakul cannot contain itself.')]);
             }
             if (! $product->is_bundle && ProductBundleItem::where('component_product_id', $product->id)->exists()) {
-                throw ValidationException::withMessages(['bundle_items' => "{$product->product_name} is already an item in another Bakul, so it cannot be a Bakul itself."]);
+                throw ValidationException::withMessages(['bundle_items' => __(':product is already an item in another Bakul, so it cannot be a Bakul itself.', ['product' => $product->product_name])]);
             }
         }
 

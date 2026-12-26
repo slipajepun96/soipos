@@ -56,27 +56,27 @@ class AuthenticatedSessionController extends Controller
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             event(new Lockout($request));
             throw ValidationException::withMessages([
-                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($throttleKey).' seconds.',
+                'email' => __('Too many attempts. Try again in :seconds seconds.', ['seconds' => RateLimiter::availableIn($throttleKey)]),
             ]);
         }
 
         if (! Auth::validate($credentials)) {
             RateLimiter::hit($throttleKey);
-            throw ValidationException::withMessages(['email' => 'The email or password is wrong.']);
+            throw ValidationException::withMessages(['email' => __('The email or password is wrong.')]);
         }
         RateLimiter::clear($throttleKey);
 
         /** @var User $user */
         $user = User::whereRaw('LOWER(email) = ?', [$credentials['email']])->firstOrFail();
         if (! $user->is_active) {
-            throw ValidationException::withMessages(['email' => 'Your account is disabled. Contact your company owner.']);
+            throw ValidationException::withMessages(['email' => __('Your account is disabled. Contact your company owner.')]);
         }
         if (! $user->company_id) {
-            throw ValidationException::withMessages(['email' => 'This account does not belong to a company. Platform admins use the admin login.']);
+            throw ValidationException::withMessages(['email' => __('This account does not belong to a company. Platform admins use the admin login.')]);
         }
         $stores = $user->availableStores();
         if ($stores->isEmpty() && ! $user->isOwner()) {
-            throw ValidationException::withMessages(['email' => 'You are not assigned to any open store yet. Ask your company owner.']);
+            throw ValidationException::withMessages(['email' => __('You are not assigned to any open store yet. Ask your company owner.')]);
         }
 
         return [$user, $stores];

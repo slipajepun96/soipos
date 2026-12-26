@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Badge } from '@/Components/ui/badge';
 import { formatKg, formatMoney, formatQty, isWeighed, productLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** A product on the POS screen (also shown in the setup guide). */
 export default function ProductTile({ product, stock, inCart, onAdd, storeCode = null }) {
@@ -35,9 +36,9 @@ export default function ProductTile({ product, stock, inCart, onAdd, storeCode =
             <div className="flex flex-1 flex-col gap-1 p-2.5 sm:p-3">
                 <p className="line-clamp-2 text-[13px] font-medium leading-snug sm:text-sm">{productLabel(product)}</p>
                 <div className="mt-auto flex flex-col gap-0.5 pt-1 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
-                    <p className="font-semibold tabular-nums">RM {formatMoney(product.product_price)}{isWeighed(product) && <span className="text-xs font-normal text-muted-foreground">/kg</span>}</p>
+                    <p className="whitespace-nowrap font-semibold tabular-nums">RM {formatMoney(product.product_price)}{isWeighed(product) && <span className="text-xs font-normal text-muted-foreground">/kg</span>}</p>
                     <p className={cn('text-[11px] tabular-nums sm:text-xs', out ? 'font-medium text-destructive' : 'text-muted-foreground')}>
-                        {out ? 'Out of stock' : stock === Infinity ? 'No stock kept' : isWeighed(product) ? `${formatKg(stock)} kg left` : `${formatQty(stock)} left`}
+                        {out ? t('Out of stock') : stock === Infinity ? t('No stock kept') : isWeighed(product) ? t('{{stock}} kg left', { stock: formatKg(stock) }) : t('{{stock}} left', { stock: formatQty(stock) })}
                     </p>
                 </div>
             </div>

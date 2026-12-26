@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { formatMoney } from '@/lib/format';
 import { errorMessage } from '@/lib/notifications';
 import { closePayWindow, showPayWindow } from '@/lib/payWindow';
+import { t } from '@/lib/i18n';
 
 const EVERY = 3000;
 const TIMEOUT = 20000;
@@ -89,32 +90,32 @@ export default function ChipPayDialog({ payment: first, onPaid, onEnd }) {
                 <DialogHeader className="items-center text-center">
                     {waiting ? <Loader2 className="h-10 w-10 animate-spin text-primary" /> : <AlertCircle className="h-10 w-10 text-destructive" />}
                     <DialogTitle className="text-xl">
-                        {waiting ? 'Waiting for payment' : unsaved ? 'Paid, but the sale is not saved yet' : 'No payment received'}
+                        {waiting ? t('Waiting for payment') : unsaved ? t('Paid, but the sale is not saved yet') : t('No payment received')}
                     </DialogTitle>
                     <DialogDescription>
-                        {waiting ? 'Show the customer the DuitNow QR. The sale completes by itself when CHIP confirms the payment.'
-                            : unsaved ? 'The customer has paid: do not charge them again. SoiPOS keeps trying to save the sale.'
-                                : payment.status === 'expired' ? 'The QR ran out of time. Press Charge again for a new one.' : 'The payment was cancelled.'}
+                        {waiting ? t('Show the customer the DuitNow QR. The sale completes by itself when CHIP confirms the payment.')
+                            : unsaved ? t('The customer has paid: do not charge them again. SoiPOS keeps trying to save the sale.')
+                                : payment.status === 'expired' ? t('The QR ran out of time. Press Charge again for a new one.') : t('The payment was cancelled.')}
                     </DialogDescription>
                 </DialogHeader>
                 <div className="rounded-lg border p-4 text-center">
                     <p className="text-3xl font-bold tabular-nums">RM {formatMoney(payment.amount)}</p>
-                    {payment.is_test && <Badge variant="outline" className="mt-2">CHIP test mode: no real money</Badge>}
+                    {payment.is_test && <Badge variant="outline" className="mt-2">{t('CHIP test mode: no real money')}</Badge>}
                 </div>
                 {(problem || (unsaved && payment.error)) && <p role="status" className="text-center text-sm text-destructive">{problem || payment.error}</p>}
                 {cancelFailed && waiting && (
                     <p className="text-center text-sm text-muted-foreground">
-                        It could not be cancelled, so the customer can still pay this QR for a few minutes. If they do, the sale is saved by itself.
+                        {t('It could not be cancelled, so the customer can still pay this QR for a few minutes. If they do, the sale is saved by itself.')}
                     </p>
                 )}
                 {waiting ? (
                     <div className="grid gap-2">
-                        <Button className="h-12 text-base" onClick={() => showPayWindow(payment.checkout_url)}><QrCode />Show DuitNow QR</Button>
+                        <Button className="h-12 text-base" onClick={() => showPayWindow(payment.checkout_url)}><QrCode />{t('Show DuitNow QR')}</Button>
                         <Button variant="outline" onClick={cancelFailed ? leave : cancel} disabled={cancelling}>
-                            {cancelling && <Loader2 className="animate-spin" />}{cancelFailed ? 'Leave anyway' : 'Cancel payment'}
+                            {cancelling && <Loader2 className="animate-spin" />}{cancelFailed ? t('Leave anyway') : t('Cancel payment')}
                         </Button>
                     </div>
-                ) : <Button onClick={leave}>{unsaved ? 'Close' : 'Back to the cart'}</Button>}
+                ) : <Button onClick={leave}>{unsaved ? t('Close') : t('Back to the cart')}</Button>}
             </DialogContent>
         </Dialog>
     );

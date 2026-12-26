@@ -10,6 +10,7 @@ import {
     TableRow,
 } from '@/Components/ui/table';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const columnKey = (column, index) =>
     (Array.isArray(column.accessor) ? column.accessor.join('-') : column.accessor) || column.Header || index;
@@ -32,7 +33,7 @@ export default function DataTable({ columns, data, className = '', showSearch = 
                     <div className="relative w-full sm:max-w-xs">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input
-                            placeholder="Search…"
+                            placeholder={t('Search…')}
                             className="pl-8"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
@@ -64,7 +65,7 @@ export default function DataTable({ columns, data, className = '', showSearch = 
                     {filteredData.length === 0 && (
                         <TableRow>
                             <TableCell colSpan={columns.length} className="py-10 text-center text-muted-foreground">
-                                No data found
+                                {t('No data found')}
                             </TableCell>
                         </TableRow>
                     )}
@@ -72,7 +73,7 @@ export default function DataTable({ columns, data, className = '', showSearch = 
             </Table>
 
             <div className="border-t px-4 py-3 text-sm text-muted-foreground">
-                Showing {filteredData.length} of {data.length} rows
+                {t('Showing {{shown}} of {{total}} rows', { shown: filteredData.length, total: data.length })}
             </div>
         </div>
     );

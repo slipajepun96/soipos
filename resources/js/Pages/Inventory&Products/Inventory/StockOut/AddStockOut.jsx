@@ -7,6 +7,7 @@ import DatePicker from '@/Components/inventory/DatePicker';
 import DocumentForm from '@/Components/inventory/DocumentForm';
 import FormField from '@/Components/inventory/FormField';
 import LineItemsEditor, { emptyLine, linesPayload } from '@/Components/inventory/LineItemsEditor';
+import { t } from '@/lib/i18n';
 
 export default function AddStockOut({ documentType, products = [], availableStock = {} }) {
     const isInvoice = documentType === 'Sales Invoice';
@@ -32,38 +33,38 @@ export default function AddStockOut({ documentType, products = [], availableStoc
 
     return (
         <DocumentForm
-            title={isInvoice ? 'New Sales Invoice' : 'New Stock Out Document'}
+            title={isInvoice ? t('New Sales Invoice') : t('New Stock Out Document')}
             description={isInvoice
-                ? 'Sell stock to a customer. Stock is costed at its average cost.'
-                : 'Issue stock for internal use, samples or transfers.'}
+                ? t('Sell stock to a customer. Stock is costed at its average cost.')
+                : t('Issue stock for internal use, samples or transfers.')}
             backHref={route('inventory.stockOut.index')}
             onSubmit={submit}
             processing={form.processing}
             canSubmit={lines.some((l) => l.product_id) && !overdrawn}
-            submitLabel={isInvoice ? 'Save invoice' : 'Save stock out'}
+            submitLabel={isInvoice ? t('Save invoice') : t('Save stock out')}
             details={(
                 <>
-                    <FormField label="Date" htmlFor="document_date" required error={form.errors.document_date}>
+                    <FormField label={t('Date')} htmlFor="document_date" required error={form.errors.document_date}>
                         <DatePicker id="document_date" value={form.data.document_date} onChange={(v) => form.setData('document_date', v)} />
                     </FormField>
-                    <FormField label={isInvoice ? 'Customer' : 'Recipient'} htmlFor="recipient_name" required={isInvoice}
-                        error={form.errors.recipient_name} hint={isInvoice ? undefined : 'Leave blank for internal use'}>
+                    <FormField label={isInvoice ? t('Customer') : t('Recipient')} htmlFor="recipient_name" required={isInvoice}
+                        error={form.errors.recipient_name} hint={isInvoice ? undefined : t('Leave blank for internal use')}>
                         <Input
                             id="recipient_name"
                             value={form.data.recipient_name}
                             onChange={(e) => form.setData('recipient_name', e.target.value)}
-                            placeholder={isInvoice ? 'Customer name' : 'Department or person'}
+                            placeholder={isInvoice ? t('Customer name') : t('Department or person')}
                         />
                     </FormField>
-                    <FormField label="Reference no." htmlFor="recipient_reference" error={form.errors.recipient_reference}>
+                    <FormField label={t('Reference no.')} htmlFor="recipient_reference" error={form.errors.recipient_reference}>
                         <Input
                             id="recipient_reference"
                             value={form.data.recipient_reference}
                             onChange={(e) => form.setData('recipient_reference', e.target.value)}
-                            placeholder={isInvoice ? 'PO / customer ref' : 'Optional'}
+                            placeholder={isInvoice ? t('PO / customer ref') : t('Optional')}
                         />
                     </FormField>
-                    <FormField label="Remarks" htmlFor="remarks" error={form.errors.remarks}>
+                    <FormField label={t('Remarks')} htmlFor="remarks" error={form.errors.remarks}>
                         <Textarea id="remarks" rows={1} value={form.data.remarks} onChange={(e) => form.setData('remarks', e.target.value)} />
                     </FormField>
                 </>

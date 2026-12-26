@@ -3,10 +3,11 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import { cn } from '@/lib/utils';
+import { locale } from '@/lib/i18n';
 import { Footer } from './Landing';
 
 // Update this date whenever the notice changes.
-const EFFECTIVE = { en: '17 November 2026', ms: '17 November 2026' };
+const EFFECTIVE = { en: '26 December 2026', ms: '26 Disember 2026' };
 
 /**
  * Privacy notice under the Personal Data Protection Act 2010 (Act 709), as amended in 2024.
@@ -58,7 +59,7 @@ const sections = (op) => ({
                 'If a personal data breach occurs, we will notify the Personal Data Protection Commissioner and, where required, the affected individuals and businesses, as required by the PDPA.',
             ]],
         ['9. Cookies',
-            'SoiPOS uses only cookies that are needed for it to work: a session cookie that keeps you logged in, a security token that protects forms, and, if you choose "Keep me logged in", a remember-me cookie. We do not use advertising or tracking cookies.'],
+            'SoiPOS uses only cookies that are needed for it to work: a session cookie that keeps you logged in, a security token that protects forms, a cookie that remembers the language you chose, and, if you choose "Keep me logged in", a remember-me cookie. We do not use advertising or tracking cookies.'],
         ['10. How long we keep it',
             'We keep your data while your account is active. After an account is closed, business data is deleted or anonymised within 90 days, unless you ask us for a copy first. Subscription bills and payment records are kept for 7 years, as Malaysian law requires for accounting records. Security logs are kept for a limited period and then deleted.'],
         ['11. Your rights',
@@ -122,7 +123,7 @@ const sections = (op) => ({
                 'Jika berlaku pelanggaran data peribadi, kami akan memaklumkan Pesuruhjaya Perlindungan Data Peribadi dan, jika dikehendaki, individu serta perniagaan yang terjejas, seperti yang dikehendaki oleh APDP.',
             ]],
         ['9. Kuki',
-            'SoiPOS hanya menggunakan kuki yang diperlukan untuk berfungsi: kuki sesi yang mengekalkan log masuk anda, token keselamatan yang melindungi borang, dan, jika anda memilih "Kekal log masuk", kuki ingat-saya. Kami tidak menggunakan kuki pengiklanan atau penjejakan.'],
+            'SoiPOS hanya menggunakan kuki yang diperlukan untuk berfungsi: kuki sesi yang mengekalkan log masuk anda, token keselamatan yang melindungi borang, kuki yang mengingati bahasa pilihan anda, dan, jika anda memilih "Kekal log masuk", kuki ingat-saya. Kami tidak menggunakan kuki pengiklanan atau penjejakan.'],
         ['10. Tempoh penyimpanan',
             'Kami menyimpan data anda selagi akaun anda aktif. Selepas akaun ditutup, data perniagaan dipadam atau dijadikan tanpa nama dalam tempoh 90 hari, kecuali anda meminta salinannya terlebih dahulu. Bil langganan dan rekod pembayaran disimpan selama 7 tahun seperti yang dikehendaki oleh undang-undang Malaysia bagi rekod perakaunan. Log keselamatan disimpan untuk tempoh terhad dan kemudian dipadam.'],
         ['11. Hak anda',
@@ -151,13 +152,7 @@ const LABELS = {
 
 /** Public privacy notice (PDPA), in Bahasa Malaysia and English. */
 export default function Privacy({ operator }) {
-    const [lang, setLang] = useState(() => {
-        try { return window.localStorage.getItem('soipos.privacy.lang') || 'en'; } catch { return 'en'; }
-    });
-    const choose = (l) => {
-        setLang(l);
-        try { window.localStorage.setItem('soipos.privacy.lang', l); } catch { /* ignore */ }
-    };
+    const [lang, choose] = useState(locale); // both languages can be read here, whatever the rest of SoiPOS is in
     const t = LABELS[lang];
     const content = sections(operator)[lang];
 
@@ -178,7 +173,7 @@ export default function Privacy({ operator }) {
                 <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
                     <Link href={route('landing')} className="flex items-center gap-2 text-sm font-medium hover:underline"><ArrowLeft className="h-4 w-4" />{t.back}</Link>
                     <div className="flex items-center gap-2">
-                        <div className="flex rounded-md border p-0.5 text-sm" role="group" aria-label="Language">
+                        <div className="flex rounded-md border p-0.5 text-sm" role="group" aria-label={t('Language')}>
                             {[['ms', 'BM'], ['en', 'EN']].map(([code, label]) => (
                                 <button
                                     key={code}

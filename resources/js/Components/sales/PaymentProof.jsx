@@ -7,6 +7,8 @@ import { Button } from '@/Components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { shrinkImage } from '@/lib/image';
 import { errorMessage } from '@/lib/notifications';
+import { useServerImage } from '@/lib/useServerImage';
+import { t } from '@/lib/i18n';
 
 /** Long side of the saved photo: big enough to read the amount and transaction ID. */
 const PROOF_SIDE = 1600;
@@ -32,8 +34,8 @@ export async function attachProofToNewSale(sale, file) {
     try {
         await uploadPaymentProof(sale.id, payment.id, file);
     } catch (error) {
-        toast.warning('Sale saved, but the payment proof photo was not', {
-            description: `${errorMessage(error)} Add it again from Sales → ${sale.receipt_no}.`,
+        toast.warning(t('Sale saved, but the payment proof photo was not'), {
+            description: t('{{error}} Add it again from Sales → {{receipt_no}}.', { error: errorMessage(error), receipt_no: sale.receipt_no }),
             duration: 10000,
         });
     }
@@ -57,7 +59,7 @@ function usePhotoPicker(onPicked) {
         try {
             await onPicked(await prepare(file));
         } catch (err) {
-            toast.error('Payment proof not added', { description: err.message || errorMessage(err) });
+            toast.error(t('Payment proof not added'), { description: err.message || errorMessage(err) });
         } finally {
             setBusy(false);
         }
@@ -91,26 +93,26 @@ export function PaymentProofInput({ file, onChange }) {
 
     return (
         <div className="space-y-1.5">
-            <p className="text-xs text-muted-foreground">Payment proof (optional)</p>
+            <p className="text-xs text-muted-foreground">{t('Payment proof (optional)')}</p>
             {preview ? (
                 <div className="flex items-center gap-3 rounded-md border bg-background p-2">
-                    <button type="button" onClick={() => setViewing(true)} className="h-16 w-12 shrink-0 overflow-hidden rounded border bg-muted" aria-label="View payment proof">
-                        <img src={preview} alt="Payment proof" className="h-full w-full object-cover" />
+                    <button type="button" onClick={() => setViewing(true)} className="h-16 w-12 shrink-0 overflow-hidden rounded border bg-muted" aria-label={t('View payment proof')}>
+                        <img src={preview} alt={t('Payment proof')} className="h-full w-full object-cover" />
                     </button>
                     <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">Proof attached</p>
-                        <p className="text-xs text-muted-foreground">Saved with the sale when you charge.</p>
+                        <p className="text-sm font-medium">{t('Proof attached')}</p>
+                        <p className="text-xs text-muted-foreground">{t('Saved with the sale when you charge.')}</p>
                     </div>
-                    <Button type="button" variant="ghost" size="sm" onClick={picker.snap} disabled={picker.busy}>Retake</Button>
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => onChange(null)} aria-label="Remove payment proof"><X /></Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={picker.snap} disabled={picker.busy}>{t('Retake')}</Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => onChange(null)} aria-label={t('Remove payment proof')}><X /></Button>
                 </div>
             ) : (
                 <div className="flex gap-2">
                     <Button type="button" variant="outline" className="flex-1 bg-background" onClick={picker.snap} disabled={picker.busy}>
                         {picker.busy ? <Loader2 className="animate-spin" /> : <Camera />}
-                        Snap payment proof
+                        {t('Snap payment proof')}
                     </Button>
-                    <Button type="button" variant="outline" size="icon" className="shrink-0 bg-background" onClick={picker.choose} disabled={picker.busy} aria-label="Choose payment proof from gallery">
+                    <Button type="button" variant="outline" size="icon" className="shrink-0 bg-background" onClick={picker.choose} disabled={picker.busy} aria-label={t('Choose payment proof from gallery')}>
                         <ImageIcon />
                     </Button>
                 </div>
@@ -129,10 +131,10 @@ export function PaymentProofCell({ saleId, payment, canEdit, onChanged }) {
         setUploading(true);
         try {
             await uploadPaymentProof(saleId, payment.id, small);
-            toast.success('Payment proof saved.');
+            toast.success(t('Payment proof saved.'));
             onChanged?.();
         } catch (error) {
-            toast.error('Payment proof not saved', { description: errorMessage(error) });
+            toast.error(t('Payment proof not saved'), { description: errorMessage(error) });
         } finally {
             setUploading(false);
         }
@@ -140,14 +142,14 @@ export function PaymentProofCell({ saleId, payment, canEdit, onChanged }) {
     const busy = picker.busy || uploading;
 
     const remove = async () => {
-        if (!(await confirmDialog({ title: 'Remove this payment proof photo?', confirmLabel: 'Remove' }))) return;
+        if (!(await confirmDialog({ title: t('Remove this payment proof photo?'), confirmLabel: t('Remove') }))) return;
         try {
             await axios.delete(route('sales.payments.proof.destroy', [saleId, payment.id]));
-            toast.success('Payment proof removed.');
+            toast.success(t('Payment proof removed.'));
             setViewing(false);
             onChanged?.();
         } catch (error) {
-            toast.error('Payment proof not removed', { description: errorMessage(error) });
+            toast.error(t('Payment proof not removed'), { description: errorMessage(error) });
         }
     };
 
@@ -155,7 +157,7 @@ export function PaymentProofCell({ saleId, payment, canEdit, onChanged }) {
         return (
             <>
                 <button type="button" onClick={() => setViewing(true)} className="mt-1 inline-flex items-center gap-1 text-xs font-medium underline-offset-4 hover:underline">
-                    <ReceiptText className="h-3.5 w-3.5" />View proof
+                    <ReceiptText className="h-3.5 w-3.5" />{t('View proof')}
                 </button>
                 <ProofViewer
                     url={viewing ? payment.proof_url : null}
@@ -163,9 +165,9 @@ export function PaymentProofCell({ saleId, payment, canEdit, onChanged }) {
                     actions={canEdit && (
                         <div className="flex gap-2">
                             <Button type="button" variant="outline" className="flex-1" onClick={picker.snap} disabled={busy}>
-                                {busy ? <Loader2 className="animate-spin" /> : <Camera />}Replace
+                                {busy ? <Loader2 className="animate-spin" /> : <Camera />}{t('Replace')}
                             </Button>
-                            <Button type="button" variant="outline" className="flex-1" onClick={remove} disabled={busy}>Remove</Button>
+                            <Button type="button" variant="outline" className="flex-1" onClick={remove} disabled={busy}>{t('Remove')}</Button>
                         </div>
                     )}
                 />
@@ -179,7 +181,7 @@ export function PaymentProofCell({ saleId, payment, canEdit, onChanged }) {
     return (
         <>
             <button type="button" onClick={picker.snap} disabled={busy} className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50">
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}Add proof
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}{t('Add proof')}
             </button>
             {picker.inputs}
         </>
@@ -187,16 +189,17 @@ export function PaymentProofCell({ saleId, payment, canEdit, onChanged }) {
 }
 
 function ProofViewer({ url, onClose, actions }) {
+    const src = useServerImage(url);
     return (
         <Dialog open={Boolean(url)} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="flex max-h-[100dvh] flex-col gap-3 overflow-y-auto sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Payment proof</DialogTitle>
-                    <DialogDescription>The customer's transfer / e-wallet success screen.</DialogDescription>
+                    <DialogTitle>{t('Payment proof')}</DialogTitle>
+                    <DialogDescription>{t("The customer's transfer / e-wallet success screen.")}</DialogDescription>
                 </DialogHeader>
                 {url && (
                     <a href={url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-md border bg-muted">
-                        <img src={url} alt="Payment proof" className="mx-auto max-h-[70dvh] w-auto object-contain" />
+                        <img src={src ?? undefined} alt={t('Payment proof')} className="mx-auto max-h-[70dvh] w-auto object-contain" />
                     </a>
                 )}
                 {actions}

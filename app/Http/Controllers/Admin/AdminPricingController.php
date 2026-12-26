@@ -28,6 +28,7 @@ class AdminPricingController extends Controller
         $data = $request->validate([
             'base_price' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'extra_store_price' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'qr_ordering_price' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'essential_product_limit' => ['required', 'integer', 'min:1', 'max:100000'],
             'business_store_limit' => ['required', 'integer', 'min:1', 'max:1000'],
             'trial_days' => ['required', 'integer', 'min:0', 'max:365'],
@@ -45,15 +46,16 @@ class AdminPricingController extends Controller
             'app_store_url' => ['nullable', 'url:https', 'starts_with:https://apps.apple.com/', 'max:500'],
             'google_play_url' => ['nullable', 'url:https', 'starts_with:https://play.google.com/', 'max:500'],
         ], [], [
-            'base_price' => 'Business price',
-            'essential_product_limit' => 'product limit',
-            'business_store_limit' => 'store limit',
-            'extra_store_price' => 'price per additional store',
-            'operator_name' => 'business name',
-            'operator_reg_no' => 'registration number',
-            'contact_email' => 'contact email',
-            'app_store_url' => 'App Store link',
-            'google_play_url' => 'Google Play link',
+            'base_price' => __('Business price'),
+            'qr_ordering_price' => __('QR ordering price'),
+            'essential_product_limit' => __('product limit'),
+            'business_store_limit' => __('store limit'),
+            'extra_store_price' => __('price per additional store'),
+            'operator_name' => __('business name'),
+            'operator_reg_no' => __('registration number'),
+            'contact_email' => __('contact email'),
+            'app_store_url' => __('App Store link'),
+            'google_play_url' => __('Google Play link'),
         ]);
 
         PlatformSetting::setMany($data);
@@ -62,6 +64,6 @@ class AdminPricingController extends Controller
         Company::whereHas('invoices', fn ($q) => $q->where('type', 'renewal')->where('status', 'unpaid'))
             ->each(fn (Company $c) => $billing->refreshUpcomingRenewal($c));
 
-        return back()->with(['type' => 'success', 'message' => 'Pricing saved. New prices apply to the next bills.']);
+        return back()->with(['type' => 'success', 'message' => __('Pricing saved. New prices apply to the next bills.')]);
     }
 }

@@ -59,8 +59,8 @@ class PublicPreorderController extends Controller
             'items' => ['required', 'array'],
             'items.*' => ['nullable', 'integer', 'min:0', 'max:999'],
         ], [
-            'phone.regex' => 'Enter a valid phone number, e.g. 012-345 6789.',
-            'items.required' => 'Choose at least one item.',
+            'phone.regex' => __('Enter a valid phone number, e.g. 012-345 6789.'),
+            'items.required' => __('Choose at least one item.'),
         ]);
 
         $order = $this->preorders->place($session, [

@@ -14,7 +14,7 @@ class EnsureMasterAdmin
         if (! $user) {
             return redirect()->route('admin.login');
         }
-        abort_unless($user->is_master_admin && $user->is_active, 403, 'Only the master admin can open this page.');
+        abort_unless($user->is_master_admin && $user->is_active, 403, __('Only the master admin can open this page.'));
 
         return $next($request);
     }

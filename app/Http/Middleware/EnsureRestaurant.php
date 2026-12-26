@@ -13,7 +13,7 @@ class EnsureRestaurant
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless(Company::find(CurrentCompany::id())?->isRestaurant(), 404, 'Tables are for restaurants. The owner can change the business type in Settings.');
+        abort_unless(Company::find(CurrentCompany::id())?->isRestaurant(), 404, __('Tables are for restaurants. The owner can change the business type in Settings.'));
 
         return $next($request);
     }

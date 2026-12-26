@@ -58,7 +58,7 @@ class InvoiceController extends Controller
     {
         $quotation = $request->query('quotation') ? Quotation::with('items')->findOrFail($request->query('quotation')) : null;
         if ($quotation && $quotation->status !== 'open') {
-            return redirect()->route('sales.quotations.index')->with(['type' => 'error', 'message' => "{$quotation->quote_no} is {$quotation->status}, so it cannot be invoiced."]);
+            return redirect()->route('sales.quotations.index')->with(['type' => 'error', 'message' => __(':quote_no is :status, so it cannot be invoiced.', ['quote_no' => $quotation->quote_no, 'status' => __($quotation->status)])]);
         }
 
         return Inertia::render('Sales/InvoiceForm', [
@@ -86,7 +86,7 @@ class InvoiceController extends Controller
         $sale = DB::transaction(function () use ($validated) {
             $quotation = isset($validated['quotation_id']) ? Quotation::lockForUpdate()->findOrFail($validated['quotation_id']) : null;
             if ($quotation && $quotation->status !== 'open') {
-                throw ValidationException::withMessages(['quotation_id' => "{$quotation->quote_no} is already {$quotation->status}."]);
+                throw ValidationException::withMessages(['quotation_id' => __(':quote_no is already :status.', ['quote_no' => $quotation->quote_no, 'status' => __($quotation->status)])]);
             }
             $sale = $this->sales->create($validated);
             $quotation?->update(['status' => 'invoiced', 'sale_id' => $sale->id]);
@@ -96,9 +96,9 @@ class InvoiceController extends Controller
 
         return redirect()->route('sales.invoices.index')->with([
             'type' => 'success',
-            'message' => "Invoice {$sale->receipt_no} created" . ($sale->balance_due > 0
-                ? ' — RM ' . number_format($sale->balance_due, 2) . ' outstanding.'
-                : ' and paid in full.'),
+            'message' => $sale->balance_due > 0
+                ? __('Invoice :number created — RM :amount outstanding.', ['number' => $sale->receipt_no, 'amount' => number_format($sale->balance_due, 2)])
+                : __('Invoice :number created and paid in full.', ['number' => $sale->receipt_no]),
         ]);
     }
 
@@ -134,13 +134,13 @@ class InvoiceController extends Controller
                 ->where(fn ($q) => $q->where('is_active', '1')->orWhereIn('id', $sale->items->pluck('product_id')->filter()->all())))],
             'version' => ['required', 'integer'],
             'reason' => ['required', 'string', 'max:255'],
-        ], ['reason.required' => 'Say why the invoice is changed.'], SaleService::attributes());
+        ], ['reason.required' => __('Say why the invoice is changed.')], SaleService::attributes());
 
         $sale = $this->sales->amendInvoice($sale, $validated);
 
         return redirect()->route('sales.invoices.index')->with([
             'type' => 'success',
-            'message' => "Invoice {$sale->receipt_no} amended (revision {$sale->version}).",
+            'message' => __('Invoice :receipt_no amended (revision :version).', ['receipt_no' => $sale->receipt_no, 'version' => $sale->version]),
         ]);
     }
 
@@ -157,7 +157,7 @@ class InvoiceController extends Controller
     /** A4 receipt of an invoice, or cash sale from the POS, in the layout of the invoice. */
     public function receiptPdf(Sale $sale)
     {
-        abort_if($sale->payment_status === 'unpaid', 404, 'Nothing has been paid yet.');
+        abort_if($sale->payment_status === 'unpaid', 404, __('Nothing has been paid yet.'));
         $sale->load('items', 'payments', 'quotation');
 
         return Pdf::loadView('pdf.invoice', ['sale' => $sale, 'shop' => Setting::store(), 'isReceipt' => true])
@@ -179,8 +179,9 @@ class InvoiceController extends Controller
 
         return back()->with([
             'type' => 'success',
-            'message' => 'Payment of RM ' . number_format((float) $validated['amount'], 2) . " recorded for {$sale->receipt_no}"
-                . ($sale->balance_due > 0 ? ' — RM ' . number_format($sale->balance_due, 2) . ' still due.' : ' — fully paid.'),
+            'message' => $sale->balance_due > 0
+                ? __('Payment of RM :amount recorded for :number — RM :due still due.', ['amount' => number_format((float) $validated['amount'], 2), 'number' => $sale->receipt_no, 'due' => number_format($sale->balance_due, 2)])
+                : __('Payment of RM :amount recorded for :number — fully paid.', ['amount' => number_format((float) $validated['amount'], 2), 'number' => $sale->receipt_no]),
         ]);
     }
 
@@ -191,12 +192,12 @@ class InvoiceController extends Controller
         DB::transaction(function () use ($sale, $payment) {
             $sale = Sale::lockForUpdate()->findOrFail($sale->id);
             if ($sale->status === 'voided') {
-                throw ValidationException::withMessages(['payment' => 'This sale has been voided.']);
+                throw ValidationException::withMessages(['payment' => __('This sale has been voided.')]);
             }
             $payment->delete();
             $sale->refreshBalance();
         });
 
-        return back()->with(['type' => 'success', 'message' => 'Payment removed.']);
+        return back()->with(['type' => 'success', 'message' => __('Payment removed.')]);
     }
 }

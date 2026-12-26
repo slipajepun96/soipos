@@ -19,13 +19,14 @@ import VoidSaleDialog from '@/Components/sales/VoidSaleDialog';
 import { PaymentStatusBadge } from '@/Components/sales/SaleBadges';
 import { formatDate, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const FILTERS = [
-    { key: 'outstanding', label: 'Outstanding', test: (i) => i.status === 'completed' && i.balance_due > 0 },
-    { key: 'overdue', label: 'Overdue', test: (i) => i.is_overdue },
-    { key: 'paid', label: 'Paid', test: (i) => i.status === 'completed' && i.payment_status === 'paid' },
-    { key: 'voided', label: 'Voided', test: (i) => i.status === 'voided' },
-    { key: 'all', label: 'All', test: () => true },
+    { key: 'outstanding', label: t('Outstanding'), test: (i) => i.status === 'completed' && i.balance_due > 0 },
+    { key: 'overdue', label: t('Overdue'), test: (i) => i.is_overdue },
+    { key: 'paid', label: t('Paid'), test: (i) => i.status === 'completed' && i.payment_status === 'paid' },
+    { key: 'voided', label: t('Voided'), test: (i) => i.status === 'voided' },
+    { key: 'all', label: t('All'), test: () => true },
 ];
 
 export default function InvoicesIndex({ invoices = [], summary, paymentMethods = [] }) {
@@ -48,13 +49,13 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
 
     return (
         <InventoryPage
-            title="Quotes & Invoices"
-            description="Invoices issued to customers and what is still owed."
+            title={t('Quotes & Invoices')}
+            description={t('Invoices issued to customers and what is still owed.')}
             actions={(
                 <Button asChild>
                     <Link href={route('sales.invoices.create')}>
                         <Plus />
-                        New invoice
+                        {t('New invoice')}
                     </Link>
                 </Button>
             )}
@@ -62,16 +63,16 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
             <QuoteInvoiceTabs current="invoices" />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Stat label="Outstanding" value={`RM ${formatMoney(summary.outstanding)}`} hint={`${summary.outstanding_count} invoice${summary.outstanding_count === 1 ? '' : 's'} unpaid`} strong />
-                <Stat label="Overdue" value={`RM ${formatMoney(summary.overdue)}`} hint={`${summary.overdue_count} past due date`} alert={summary.overdue > 0} />
-                <Stat label="Invoiced this month" value={`RM ${formatMoney(summary.this_month)}`} />
+                <Stat label={t('Outstanding')} value={`RM ${formatMoney(summary.outstanding)}`} hint={t('{{count}} invoices unpaid', { count: summary.outstanding_count })} strong />
+                <Stat label={t('Overdue')} value={`RM ${formatMoney(summary.overdue)}`} hint={t('{{overdue_count}} past due date', { overdue_count: summary.overdue_count })} alert={summary.overdue > 0} />
+                <Stat label={t('Invoiced this month')} value={`RM ${formatMoney(summary.this_month)}`} />
             </div>
 
             <Card>
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="relative w-full sm:max-w-xs">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search invoice, customer…" className="pl-8" />
+                        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search invoice, customer…')} className="pl-8" />
                     </div>
                     <div className="inline-flex flex-wrap rounded-md border p-0.5">
                         {FILTERS.map((f) => (
@@ -94,13 +95,13 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="pl-4">Invoice</TableHead>
-                            <TableHead>Bill to</TableHead>
-                            <TableHead>Due</TableHead>
-                            <TableHead className="text-right">Total (RM)</TableHead>
-                            <TableHead className="text-right">Balance (RM)</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="w-32 pr-4 text-right">Actions</TableHead>
+                            <TableHead className="pl-4">{t('Invoice')}</TableHead>
+                            <TableHead>{t('Bill to')}</TableHead>
+                            <TableHead>{t('Due')}</TableHead>
+                            <TableHead className="text-right">{t('Total (RM)')}</TableHead>
+                            <TableHead className="text-right">{t('Balance (RM)')}</TableHead>
+                            <TableHead>{t('Status')}</TableHead>
+                            <TableHead className="w-32 pr-4 text-right">{t('Actions')}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -112,10 +113,10 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
                                         <button type="button" onClick={() => setViewing(inv)} className={cn('font-medium underline-offset-4 hover:underline', voided && 'line-through')}>
                                             {inv.receipt_no}
                                         </button>
-                                        <div className="text-xs text-muted-foreground">{formatDate(inv.sale_date)}{inv.version > 1 && ` · Rev. ${inv.version}`}</div>
+                                        <div className="text-xs text-muted-foreground">{formatDate(inv.sale_date)}{inv.version > 1 && t(' · Rev. {{version}}', { version: inv.version })}</div>
                                     </TableCell>
                                     <TableCell>
-                                        <div>{inv.customer_company || inv.customer_name}</div>
+                                        <div>{inv.customer_company || t(inv.customer_name)}</div>
                                         {inv.customer_company && <div className="text-xs text-muted-foreground">{inv.customer_name}</div>}
                                     </TableCell>
                                     <TableCell className={cn('whitespace-nowrap', inv.is_overdue && 'font-medium text-destructive')}>
@@ -126,17 +127,17 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
                                     <TableCell><PaymentStatusBadge sale={inv} /></TableCell>
                                     <TableCell className="pr-4">
                                         <div className="flex justify-end gap-1">
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewing(inv)} aria-label="View">
+                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewing(inv)} aria-label={t('View')}>
                                                 <Eye />
                                             </Button>
                                             <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                                <a href={route('sales.invoice', inv.id)} target="_blank" rel="noopener" aria-label="Invoice PDF" title="Invoice PDF">
+                                                <a href={route('sales.invoice', inv.id)} target="_blank" rel="noopener" aria-label={t('Invoice PDF')} title={t('Invoice PDF')}>
                                                     <FileText />
                                                 </a>
                                             </Button>
                                             {inv.payment_status !== 'unpaid' && (
                                                 <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                                    <a href={route('sales.receipt.a4', inv.id)} target="_blank" rel="noopener" aria-label="A4 receipt" title="A4 receipt">
+                                                    <a href={route('sales.receipt.a4', inv.id)} target="_blank" rel="noopener" aria-label={t('A4 receipt')} title={t('A4 receipt')}>
                                                         <ReceiptText />
                                                     </a>
                                                 </Button>
@@ -149,13 +150,13 @@ export default function InvoicesIndex({ invoices = [], summary, paymentMethods =
                         {rows.length === 0 && (
                             <TableRow>
                                 <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                                    {invoices.length === 0 ? 'No invoices yet.' : 'No invoices here.'}
+                                    {invoices.length === 0 ? t('No invoices yet.') : t('No invoices here.')}
                                 </TableCell>
                             </TableRow>
                         )}
                     </TableBody>
                 </Table>
-                <div className="border-t px-4 py-3 text-sm text-muted-foreground">{rows.length} of {invoices.length} invoices</div>
+                <div className="border-t px-4 py-3 text-sm text-muted-foreground">{t('{{shown}} of {{total}} invoices', { shown: rows.length, total: invoices.length })}</div>
             </Card>
 
             <SaleDetailDialog

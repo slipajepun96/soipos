@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
- * Login screen of the phone app. One login signs in both the app's own POS (a device token) and
- * the website's pages inside the app: those open with a ticket that works once, for a minute.
+ * Login screen of the phone app. One login signs in the POS and all other screens (a device token).
+ * Tickets are for app version 1.0, which opened the website's pages: they work once, for a minute.
  */
 class AppSignInController extends Controller
 {
@@ -26,7 +26,12 @@ class AppSignInController extends Controller
         [$user, $stores] = AuthenticatedSessionController::checkCredentials($request);
 
         if ($stores->isEmpty()) { // an owner whose stores are all closed: only the company page
-            return response()->json(['token' => null, 'ticket' => self::ticket($user, null)]);
+            return response()->json([
+                'token' => PosDevice::issue($user, null),
+                'user' => $user->only(['id', 'role', 'locale']),
+                'store_id' => null,
+                'ticket' => self::ticket($user, null),
+            ], 201);
         }
         $chosen = $stores->firstWhere('id', $request->input('store_id'));
         $store = $chosen ?? StoreSessionController::usualStore($user, $stores);
@@ -39,7 +44,7 @@ class AppSignInController extends Controller
 
         return response()->json([
             'token' => PosDevice::issue($user, $store->id),
-            'user' => $user->only(['id', 'role']),
+            'user' => $user->only(['id', 'role', 'locale']),
             'store_id' => $store->id,
             'ticket' => self::ticket($user, $store->id),
         ], 201);

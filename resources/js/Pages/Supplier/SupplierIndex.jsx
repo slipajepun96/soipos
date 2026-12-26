@@ -9,6 +9,7 @@ import AddSupplier from './Partials/AddSupplier';
 import EditSupplier from './Partials/EditSupplier';
 import ViewSupplierDetail from './Partials/ViewSupplierDetail';
 import DeleteSupplier from './Partials/DeleteSupplier';
+import { t } from '@/lib/i18n';
 
 export default function SupplierIndex({ suppliers }) {
     const { flash } = usePage().props;
@@ -17,7 +18,7 @@ export default function SupplierIndex({ suppliers }) {
     // { Header: 'Nama', accessor: 'allottee_name' },
     // { Header: 'No. Fail / Geran', accessor: 'lot_file_num' },
         {
-            Header: 'Supplier',
+            Header: t('Supplier'),
             accessor: ['supplier_name', 'supplier_rob_num'],
             Cell: ({ row }) => (
                 <div className="flex flex-col space-x-2 font-bold ">
@@ -27,25 +28,25 @@ export default function SupplierIndex({ suppliers }) {
             ),
         },
         {
-            Header: 'Contact Details',
+            Header: t('Contact Details'),
             accessor: ['supplier_phone_num', 'supplier_email', 'supplier_address'],
             Cell: ({ row }) => (
                 <div className="flex flex-col ">
-                    <div className='text-sm'><b>Phone Number :</b> {row.supplier_phone_num}</div>
-                    <div className='text-sm'><b>E-Mail :</b> {row.supplier_email}</div>
-                    <div className='text-sm'><b>Address :</b> {row.supplier_address}</div>
+                    <div className='text-sm'><b>{t('Phone Number :')}</b> {row.supplier_phone_num}</div>
+                    <div className='text-sm'><b>{t('E-Mail :')}</b> {row.supplier_email}</div>
+                    <div className='text-sm'><b>{t('Address :')}</b> {row.supplier_address}</div>
                 </div>
             ),
         },
         {
-            Header: 'Status',
+            Header: t('Status'),
             accessor: [''],
             Cell: ({ row }) => (
                 <div className="flex flex-col space-x-2">
                     {row.is_active === 1 ? (
-                        <div className='text-sm bg-primary px-2 py-0.5 rounded-md font-medium text-primary-foreground text-center'>Active</div>
+                        <div className='text-sm bg-primary px-2 py-0.5 rounded-md font-medium text-primary-foreground text-center'>{t('Active')}</div>
                     ) : (
-                        <div className='text-sm border px-2 py-0.5 rounded-md text-muted-foreground font-medium text-center'>Inactive</div>
+                        <div className='text-sm border px-2 py-0.5 rounded-md text-muted-foreground font-medium text-center'>{t('Inactive')}</div>
                     )}
                 </div>
             ),
@@ -65,8 +66,8 @@ export default function SupplierIndex({ suppliers }) {
     ];
 
     return (
-        <AuthenticatedLayout title="Supplier Management">
-            <Head title="Supplier Management" />
+        <AuthenticatedLayout title={t('Supplier Management')}>
+            <Head title={t('Supplier Management')} />
 
             <div className="py-2">
                 <div className="mx-auto max-w-7xl sm:px-2 lg:px-2">

@@ -41,13 +41,13 @@ class SetupController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255', CompanyRule::unique('product_categories', 'product_categories_name')],
         ], [
-            'name.required' => 'Enter a category name.',
-            'name.unique' => 'You already have this category.',
+            'name.required' => __('Enter a category name.'),
+            'name.unique' => __('You already have this category.'),
         ]);
 
         ProductCategory::create(['product_categories_name' => $data['name'], 'product_categories_sub_level' => '1']);
 
-        return back()->with(['type' => 'success', 'message' => "Category {$data['name']} added."]);
+        return back()->with(['type' => 'success', 'message' => __('Category :name added.', ['name' => $data['name']])]);
     }
 
     public function storeProduct(Request $request): RedirectResponse
@@ -66,17 +66,17 @@ class SetupController extends Controller
             'unit_cost' => ['nullable', 'numeric', 'min:0'],
             'product_low_stock_limit' => [$tracked ? 'required' : 'nullable', 'numeric', 'min:0'],
         ], [
-            'opening_stock.integer' => 'Sold by unit: enter a whole number.',
-            'opening_stock.decimal' => 'Weight can have at most 3 decimals (grams).',
+            'opening_stock.integer' => __('Sold by unit: enter a whole number.'),
+            'opening_stock.decimal' => __('Weight can have at most 3 decimals (grams).'),
         ], [
-            'product_name' => 'product name',
-            'product_category_id' => 'category',
-            'product_num_of_measure' => 'size',
-            'product_unit' => 'size unit',
-            'product_price' => 'selling price',
-            'opening_stock' => 'stock on hand',
-            'unit_cost' => 'cost',
-            'product_low_stock_limit' => 'low stock limit',
+            'product_name' => __('product name'),
+            'product_category_id' => __('category'),
+            'product_num_of_measure' => __('size'),
+            'product_unit' => __('size unit'),
+            'product_price' => __('selling price'),
+            'opening_stock' => __('stock on hand'),
+            'unit_cost' => __('cost'),
+            'product_low_stock_limit' => __('low stock limit'),
         ]);
 
         Product::assertPlanHasRoom();
@@ -106,7 +106,7 @@ class SetupController extends Controller
             }
         });
 
-        return back()->with(['type' => 'success', 'message' => "{$data['product_name']} added."]);
+        return back()->with(['type' => 'success', 'message' => __(':product added.', ['product' => $data['product_name']])]);
     }
 
     /** Finished or dismissed: the reminder on the home screen goes away for the owner's company. */

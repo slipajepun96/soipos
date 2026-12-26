@@ -39,7 +39,7 @@ class SupplierController extends Controller
 
         $supplier = new Supplier($validatedData);
         $supplier->save();
-        return Redirect::route('supplier.index')->with('success', 'Supplier added successfully.');
+        return Redirect::route('supplier.index')->with('success', __('Supplier added successfully.'));
     }
 
     public function updateSupplier(Request $request): RedirectResponse
@@ -68,7 +68,7 @@ class SupplierController extends Controller
             $supplier->is_active = '1';
             $supplier->save();
 
-            return redirect()->route('supplier.index')->with('success', 'Supplier updated');
+            return redirect()->route('supplier.index')->with('success', __('Supplier updated'));
         } catch (\Throwable $e) {
             return $this->failed($e, 'update the supplier');
         }
@@ -83,7 +83,7 @@ class SupplierController extends Controller
         $supplier->is_active = '0';
         $supplier->save();
 
-        return Redirect::route('supplier.index')->with('success', 'Supplier deactivated successfully.');
+        return Redirect::route('supplier.index')->with('success', __('Supplier deactivated successfully.'));
     }
 
     public function deleteSupplier(Request $request): RedirectResponse
@@ -92,7 +92,7 @@ class SupplierController extends Controller
             Supplier::findOrFail($request->id)->delete();
 
             return redirect()->back()->with([
-                'message' => 'Deleted Successfully',
+                'message' => __('Deleted Successfully'),
                 'type' => 'success'
             ]);
         } catch (\Throwable $e) {

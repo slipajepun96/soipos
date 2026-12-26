@@ -27,19 +27,19 @@ class AdminStoreController extends Controller
         }
 
         return back()->with(['type' => 'success', 'message' => $store->is_active
-            ? "Store \"{$store->name}\" saved."
-            : "Store \"{$store->name}\" is closed. Its users can no longer log in to it."]);
+            ? __('Store ":name" saved.', ['name' => $store->name])
+            : __('Store ":name" is closed. Its users can no longer log in to it.', ['name' => $store->name])]);
     }
 
     /** Master admin jumps into a store (POS, products, sales...) without logging out. */
     public function enter(Request $request, Store $store): RedirectResponse
     {
         if (! $store->is_active) {
-            return back()->with(['type' => 'error', 'message' => "\"{$store->name}\" is closed. Open it first."]);
+            return back()->with(['type' => 'error', 'message' => __('":name" is closed. Open it first.', ['name' => $store->name])]);
         }
         $request->session()->put('store_id', $store->id);
 
-        return redirect()->route('dashboard')->with(['type' => 'success', 'message' => "You are now working in {$store->name}."]);
+        return redirect()->route('dashboard')->with(['type' => 'success', 'message' => __('You are now working in :name.', ['name' => $store->name])]);
     }
 
     private function validated(Request $request, ?Store $store = null): array
@@ -52,11 +52,11 @@ class AdminStoreController extends Controller
             'code' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('stores', 'code')->ignore($store?->id)],
             'is_active' => ['sometimes', 'boolean'],
         ], [
-            'code.regex' => 'Store code may only use small letters, numbers and dashes (e.g. kedai-kuantan).',
-            'code.unique' => 'Another store already uses this code.',
-            'short_code.required' => 'Enter a short code for document numbers (e.g. KTN).',
-            'short_code.regex' => 'Short code must be 2–6 capital letters or numbers, starting with a letter (e.g. KTN).',
-            'short_code.unique' => 'Another store already uses this short code.',
+            'code.regex' => __('Store code may only use small letters, numbers and dashes (e.g. kedai-kuantan).'),
+            'code.unique' => __('Another store already uses this code.'),
+            'short_code.required' => __('Enter a short code for document numbers (e.g. KTN).'),
+            'short_code.regex' => __('Short code must be 2–6 capital letters or numbers, starting with a letter (e.g. KTN).'),
+            'short_code.unique' => __('Another store already uses this short code.'),
         ]);
     }
 }

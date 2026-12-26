@@ -1,10 +1,11 @@
-/** Addresses the POS uses: its own page, the API, and the website for everything else. */
-export const SERVER = __SOIPOS_URL__.replace(/\/$/, '');
-export const API = `${SERVER}/api/pos`;
-export const POS_PAGE = '/index.html?pos';
+import { API, POS_PAGE, pageUrl } from './addresses';
+import { t } from '@/lib/i18n';
+
+/** Addresses the POS uses: its own page, the API, and the app's other screens (pages.jsx). */
 
 const API_ROUTES = {
     'pos.sales': '/sales',
+    'language.update': '/language',
     'pos.tables.index': '/tables',
     'pos.tables.order': '/tables/:/order',
     'pos.tables.serve': '/table-items/:/serve',
@@ -24,7 +25,7 @@ const API_ROUTES = {
 /** Handled by the app itself (inertia.jsx). */
 const APP_ROUTES = ['login.store', 'store.select'];
 
-const WEB_ROUTES = {
+const PAGE_ROUTES = {
     dashboard: '/home',
     'sales.index': '/sales',
     'preorders.index': '/preorders',
@@ -42,7 +43,7 @@ const WEB_ROUTES = {
     'admin.dashboard': '/admin',
     'password.request': '/forgot-password',
     privacy: '/privacy',
-    logout: '/#app-logout', // lib/native.js finishes it on the website
+    logout: '/logout', // inertia.jsx does it
 };
 
 /** Stands in for the website's route() helper in the screens both share. */
@@ -50,10 +51,11 @@ export function route(name, params) {
     if (name === undefined) return { current: (pattern) => pattern === 'sales.pos' };
     if (name === 'sales.pos') return POS_PAGE;
     if (APP_ROUTES.includes(name)) return name;
-    const path = API_ROUTES[name] ?? WEB_ROUTES[name];
-    if (!path) throw new Error(`The app's POS has no address for "${name}".`);
+    const path = API_ROUTES[name] ?? PAGE_ROUTES[name];
+    if (!path) throw new Error(t('The app\'s POS has no address for "{{name}}".', { name }));
 
     const query = params && typeof params === 'object' && !Array.isArray(params) ? `?${new URLSearchParams(params)}` : '';
     const ids = query ? [] : [params].flat();
-    return (name in API_ROUTES ? API : SERVER) + path.replace(/:/g, () => encodeURIComponent(ids.shift())) + query;
+    const address = path.replace(/:/g, () => encodeURIComponent(ids.shift())) + query;
+    return name in API_ROUTES ? API + address : pageUrl(address);
 }

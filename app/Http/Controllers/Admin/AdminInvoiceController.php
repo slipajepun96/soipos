@@ -32,18 +32,18 @@ class AdminInvoiceController extends Controller
             'due_date' => $data['due_date'],
         ]);
 
-        return back()->with(['type' => 'success', 'message' => "Bill {$invoice->number} issued."]);
+        return back()->with(['type' => 'success', 'message' => __('Bill :number issued.', ['number' => $invoice->number])]);
     }
 
     /** Next month's bill now, instead of waiting for the daily run. */
     public function renew(Company $company): RedirectResponse
     {
         if ($company->invoices()->where('type', 'renewal')->where('status', 'unpaid')->exists()) {
-            return back()->with(['type' => 'error', 'message' => 'There is already an unpaid renewal bill.']);
+            return back()->with(['type' => 'error', 'message' => __('There is already an unpaid renewal bill.')]);
         }
         $invoice = $this->billing->issueRenewal($company);
 
-        return back()->with(['type' => 'success', 'message' => "Bill {$invoice->number} issued for {$invoice->description}."]);
+        return back()->with(['type' => 'success', 'message' => __('Bill :number issued for :description.', ['number' => $invoice->number, 'description' => $invoice->description])]);
     }
 
     public function markPaid(Request $request, SubscriptionInvoice $invoice): RedirectResponse
@@ -56,13 +56,13 @@ class AdminInvoiceController extends Controller
 
         $company = $invoice->company->fresh();
 
-        return back()->with(['type' => 'success', 'message' => "{$invoice->number} marked paid.".($company->paid_until ? ' Paid until '.$company->paid_until->format('j M Y').'.' : '')]);
+        return back()->with(['type' => 'success', 'message' => __(':number marked paid.', ['number' => $invoice->number]).($company->paid_until ? ' '.__('Paid until :date.', ['date' => $company->paid_until->translatedFormat('j M Y')]) : '')]);
     }
 
     public function void(SubscriptionInvoice $invoice): RedirectResponse
     {
         $this->billing->void($invoice);
 
-        return back()->with(['type' => 'success', 'message' => "{$invoice->number} voided."]);
+        return back()->with(['type' => 'success', 'message' => __(':number voided.', ['number' => $invoice->number])]);
     }
 }

@@ -35,14 +35,14 @@ class SettingController extends Controller
             'bank_account_no' => ['nullable', 'string', 'max:50', 'regex:/^[0-9][0-9 -]*$/', 'required_with:bank_name'],
             'bank_account_name' => ['nullable', 'string', 'max:255'],
         ], [
-            'bank_name.required_with' => 'Enter the bank name for this account number.',
-            'bank_account_no.required_with' => 'Enter the account number for this bank.',
-            'bank_account_no.regex' => 'The account number may only contain digits, spaces and dashes.',
+            'bank_name.required_with' => __('Enter the bank name for this account number.'),
+            'bank_account_no.required_with' => __('Enter the account number for this bank.'),
+            'bank_account_no.regex' => __('The account number may only contain digits, spaces and dashes.'),
         ]);
 
         Setting::setMany($validated);
 
-        return back()->with(['type' => 'success', 'message' => 'Settings saved.']);
+        return back()->with(['type' => 'success', 'message' => __('Settings saved.')]);
     }
 
     /** Upload (or replace) this store's DuitNow QR picture. */
@@ -51,11 +51,11 @@ class SettingController extends Controller
         $request->validate(
             ['duitnow_qr' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096']],
             [
-                'duitnow_qr.required' => 'Choose the DuitNow QR picture to upload.',
-                'duitnow_qr.image' => 'The DuitNow QR must be a picture (JPG, PNG or WebP).',
-                'duitnow_qr.mimes' => 'The DuitNow QR must be JPG, PNG or WebP.',
-                'duitnow_qr.max' => 'The DuitNow QR picture is too large (maximum 4 MB).',
-                'duitnow_qr.uploaded' => 'The DuitNow QR picture could not be uploaded. It may be too large for the server.',
+                'duitnow_qr.required' => __('Choose the DuitNow QR picture to upload.'),
+                'duitnow_qr.image' => __('The DuitNow QR must be a picture (JPG, PNG or WebP).'),
+                'duitnow_qr.mimes' => __('The DuitNow QR must be JPG, PNG or WebP.'),
+                'duitnow_qr.max' => __('The DuitNow QR picture is too large (maximum 4 MB).'),
+                'duitnow_qr.uploaded' => __('The DuitNow QR picture could not be uploaded. It may be too large for the server.'),
             ],
         );
 
@@ -65,7 +65,7 @@ class SettingController extends Controller
         Setting::setMany(['duitnow_qr' => '/storage/'.$path]);
         $this->deleteQrFile($old);
 
-        return back()->with(['type' => 'success', 'message' => 'DuitNow QR saved. It shows at the POS when E-Wallet is selected.']);
+        return back()->with(['type' => 'success', 'message' => __('DuitNow QR saved. It shows at the POS when E-Wallet is selected.')]);
     }
 
     public function deleteDuitNowQr(): RedirectResponse
@@ -73,7 +73,7 @@ class SettingController extends Controller
         $this->deleteQrFile(Setting::store()['duitnow_qr']);
         Setting::setMany(['duitnow_qr' => null]);
 
-        return back()->with(['type' => 'success', 'message' => 'DuitNow QR removed.']);
+        return back()->with(['type' => 'success', 'message' => __('DuitNow QR removed.')]);
     }
 
     private function deleteQrFile(?string $url): void

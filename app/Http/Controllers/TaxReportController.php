@@ -46,24 +46,24 @@ class TaxReportController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // so Excel reads it as UTF-8
             $put = fn (array $cells) => fputcsv($out, $cells, ',', '"', '');
-            $put(['Month', 'Store', 'Type', 'Rate (%)', 'Amount before tax (RM)', 'Tax (RM)']);
+            $put([__('Month'), __('Store'), __('Type'), __('Rate (%)'), __('Amount before tax (RM)'), __('Tax (RM)')]);
             foreach ($rows as $row) {
                 $lead = [$row['month'], $text($row['store_name'])];
                 foreach ($row['rates'] as $rate) {
-                    $put([...$lead, 'Taxed sales', $rate['rate'], $money($rate['taxable']), $money($rate['tax'])]);
+                    $put([...$lead, __('Taxed sales'), $rate['rate'], $money($rate['taxable']), $money($rate['tax'])]);
                 }
                 if ($row['untaxed'] > 0) {
-                    $put([...$lead, 'Sales without tax', 0, $money($row['untaxed']), '0.00']);
+                    $put([...$lead, __('Sales without tax'), 0, $money($row['untaxed']), '0.00']);
                 }
                 if ($row['service_charge'] > 0) {
-                    $put([...$lead, 'Service charge (not taxed)', 0, $money($row['service_charge']), '0.00']);
+                    $put([...$lead, __('Service charge (not taxed)'), 0, $money($row['service_charge']), '0.00']);
                 }
                 if ($row['rounding'] != 0) {
-                    $put([...$lead, 'Cash rounding (5 sen)', 0, $money($row['rounding']), '0.00']);
+                    $put([...$lead, __('Cash rounding (5 sen)'), 0, $money($row['rounding']), '0.00']);
                 }
             }
             fclose($out);
-        }, "Tax report {$filters['from']} to {$filters['to']}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, __('Tax report :from to :to.csv', ['from' => $filters['from'], 'to' => $filters['to']]), ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /** @return array{from:string,to:string,store:?string} months as YYYY-MM */

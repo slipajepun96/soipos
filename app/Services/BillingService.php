@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Billing\PaymentGateway;
 use App\Models\Company;
 use App\Models\PlatformSetting;
 use App\Models\Setting;
@@ -11,6 +12,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Subscription billing: sign-up with a trial, monthly renewals, prorated charges for
@@ -19,6 +21,11 @@ use Illuminate\Validation\ValidationException;
  */
 class BillingService
 {
+    /** RM: QR ordering switched on days before the month ends is not worth a bill, and Stripe takes no less. */
+    private const SMALLEST_ADD_ON_BILL = 2.0;
+
+    private const CARD_ATTEMPTS = 3;
+
     /** New customer: company + first store + owner (name, email, password). Business starts with a free trial; Essential is free. */
     public function signUp(string $companyName, string $storeName, array $owner, string $plan = 'business'): array
     {
@@ -52,11 +59,12 @@ class BillingService
         return DB::transaction(function () use ($company, $plan) {
             if ($plan === 'essential') {
                 if ($company->activeStoreCount() > 1) {
-                    throw ValidationException::withMessages(['plan' => 'Essential is for 1 store. Close your other stores first.']);
+                    throw ValidationException::withMessages(['plan' => __('Essential is for 1 store. Close your other stores first.')]);
                 }
                 if ($company->invoices()->where('type', 'renewal')->where('status', 'unpaid')->whereNotNull('proof_path')->exists()) {
-                    throw ValidationException::withMessages(['plan' => 'Your payment is being checked. Change the plan after it is confirmed.']);
+                    throw ValidationException::withMessages(['plan' => __('Your payment is being checked. Change the plan after it is confirmed.')]);
                 }
+                $company->stores()->where('qr_ordering_free', false)->update(['qr_ordering' => false]); // a Business add-on
                 $company->update(['plan' => 'essential']);
                 $this->voidRenewals($company);
 
@@ -111,12 +119,7 @@ class BillingService
         $count = $company->activeStoreCount();
         $monthlyIncrease = $count >= 1 ? $extra : 0.0; // the first store is part of the base price
 
-        $chargeNow = 0.0;
-        $days = $periodDays = 0;
-        if ($status !== 'free' && ! $company->isInTrial() && $company->paid_until && $company->paid_until->gte(today()) && $monthlyIncrease > 0) {
-            [$days, $periodDays] = $this->remainingDays($company->paid_until);
-            $chargeNow = round($monthlyIncrease * $days / $periodDays, 2);
-        }
+        [$chargeNow, $days, $periodDays] = $this->prorate($company, $monthlyIncrease);
 
         $limit = $company->storeLimit();
 
@@ -125,7 +128,7 @@ class BillingService
             'limit' => $limit,
             'limit_reached' => $count >= $limit,
             'status' => $status,
-            'charge_now' => $status === 'free' ? 0.0 : $chargeNow,
+            'charge_now' => $chargeNow,
             'remaining_days' => $days,
             'period_days' => $periodDays,
             'paid_until' => $company->paid_until?->toDateString(),
@@ -142,8 +145,8 @@ class BillingService
             if (! $quote['allowed']) {
                 throw ValidationException::withMessages(['name' => match (true) {
                     $quote['limit_reached'] => $this->limitMessage($quote['limit']),
-                    $quote['status'] === 'past_due' => 'Pay the overdue bill before adding a store.',
-                    default => 'Your subscription is not active. Renew it before adding a store.',
+                    $quote['status'] === 'past_due' => __('Pay the overdue bill before adding a store.'),
+                    default => __('Your subscription is not active. Renew it before adding a store.'),
                 }]);
             }
 
@@ -163,7 +166,7 @@ class BillingService
             if (! $quote['allowed']) {
                 throw ValidationException::withMessages(['is_active' => $quote['limit_reached']
                     ? $this->limitMessage($quote['limit'])
-                    : 'Your subscription is not active. Renew it before reopening a store.']);
+                    : __('Your subscription is not active. Renew it before reopening a store.')]);
             }
             $store->update(['is_active' => true]);
             $invoice = $this->chargeExtraStore($company, $store, $quote);
@@ -175,7 +178,7 @@ class BillingService
 
     private function limitMessage(int $limit): string
     {
-        return "Your plan allows {$limit} open store".($limit === 1 ? '' : 's').'.';
+        return trans_choice('{1} Your plan allows :count open store.|[2,*] Your plan allows :count open stores.', $limit);
     }
 
     private function chargeExtraStore(Company $company, Store $store, array $quote): ?SubscriptionInvoice
@@ -196,6 +199,111 @@ class BillingService
             'period_end' => $company->paid_until,
             'due_date' => today(),
         ]);
+    }
+
+    /** What a monthly price costs for the rest of the paid month: [amount, days left, days in the month]. Nothing while free or on trial. */
+    private function prorate(Company $company, float $monthly): array
+    {
+        if ($monthly <= 0 || $company->billingStatus() === 'free' || $company->isInTrial() || ! $company->paid_until || $company->paid_until->lt(today())) {
+            return [0.0, 0, 0];
+        }
+        [$days, $periodDays] = $this->remainingDays($company->paid_until);
+
+        return [round($monthly * $days / $periodDays, 2), $days, $periodDays];
+    }
+
+    /** What switching on QR ordering in a store costs now and per month, and why it is not possible (if so). */
+    public function quoteQrOrdering(Company $company, Store $store): array
+    {
+        $status = $company->billingStatus();
+        $free = $store->qr_ordering_free || $company->is_free;
+        $price = $free ? 0.0 : PlatformSetting::number('qr_ordering_price');
+        [$charge, $days, $periodDays] = $this->prorate($company, $price);
+        $alreadyCharged = $store->qr_ordering_paid_until && $company->paid_until && $store->qr_ordering_paid_until->gte($company->paid_until);
+        if ($alreadyCharged || $charge < self::SMALLEST_ADD_ON_BILL) {
+            $charge = 0.0;
+        }
+
+        return [
+            'on' => $store->hasQrOrdering(),
+            'price' => $price,
+            'charge_now' => $charge,
+            'remaining_days' => $days,
+            'period_days' => $periodDays,
+            'problem' => match (true) {
+                ! $store->is_active => __('This store is closed.'),
+                ! $company->isRestaurant() => __('QR ordering is for restaurants. Change the type of business first.'),
+                ! $company->isBusiness() && ! $store->qr_ordering_free => __('QR ordering needs the Business plan.'),
+                $status === 'past_due' => __('Pay the overdue bill first.'),
+                ! $company->canOperate() => __('Your subscription is not active.'),
+                default => null,
+            },
+        ];
+    }
+
+    /** Owner switches QR ordering of a store. On: billed for the rest of the month, then with the monthly bill. Off: at once. */
+    public function setQrOrdering(Company $company, Store $store, bool $on): ?SubscriptionInvoice
+    {
+        return DB::transaction(function () use ($company, $store, $on) {
+            $company = Company::lockForUpdate()->findOrFail($company->id);
+            $store = $company->stores()->findOrFail($store->id);
+            if ($store->qr_ordering === $on) {
+                return null;
+            }
+            $invoice = null;
+            if ($on) {
+                $quote = $this->quoteQrOrdering($company, $store);
+                if ($quote['problem']) {
+                    throw ValidationException::withMessages(['qr_ordering' => $quote['problem']]);
+                }
+                if ($quote['charge_now'] > 0) {
+                    $invoice = $this->issue($company, [
+                        'type' => 'qr_addon',
+                        'description' => "QR Ordering \"{$store->name}\" ({$quote['remaining_days']} of {$quote['period_days']} days)",
+                        'lines' => [[
+                            'label' => "QR Ordering, {$store->name}: ".today()->format('j M Y').' – '.$company->paid_until->format('j M Y'),
+                            'quantity' => 1, 'unit_price' => $quote['charge_now'], 'amount' => $quote['charge_now'], 'store_id' => $store->id,
+                        ]],
+                        'amount' => $quote['charge_now'],
+                        'period_start' => today(),
+                        'period_end' => $company->paid_until,
+                        'due_date' => today(),
+                    ]);
+                }
+                $store->update(['qr_ordering' => true, 'qr_ordering_paid_until' => null]);
+            } else {
+                // Changed their mind the same day: no charge. Otherwise it is charged up to the end of the month.
+                $mistake = $company->invoices()->where('type', 'qr_addon')->where('status', 'unpaid')->whereNull('proof_path')
+                    ->whereDate('created_at', today())->get()->first(fn ($i) => ($i->lines[0]['store_id'] ?? null) === $store->id);
+                $mistake?->update(['status' => 'void']);
+                $store->update(['qr_ordering' => false, 'qr_ordering_paid_until' => $mistake || $company->isInTrial() ? null : $company->paid_until]);
+            }
+            $this->refreshUpcomingRenewal($company);
+
+            return $invoice;
+        });
+    }
+
+    /** Daily: bills that are due and belong to a company with a saved card. A few tries, one a day. */
+    public function chargeSavedCards(PaymentGateway $gateway): int
+    {
+        if (! $gateway->isOnline()) {
+            return 0;
+        }
+
+        return SubscriptionInvoice::with('company')->where('status', 'unpaid')->whereIn('type', ['renewal', 'store_addon', 'qr_addon'])
+            ->whereDate('due_date', '<=', today())->whereNull('proof_path')
+            ->where('auto_pay_attempts', '<', self::CARD_ATTEMPTS)->where('amount', '>=', $gateway->minimum())
+            ->whereHas('company', fn ($q) => $q->whereNotNull('stripe_payment_method_id')->where('is_free', false)->where('is_suspended', false))
+            ->get()->filter(function (SubscriptionInvoice $invoice) use ($gateway) {
+                try {
+                    return $gateway->chargeSavedCard($invoice);
+                } catch (Throwable $e) {
+                    report($e); // the other companies' bills still have their turn
+
+                    return false;
+                }
+            })->count();
     }
 
     /** Days left in the paid month (today included) and the length of that month. */
@@ -281,11 +389,12 @@ class BillingService
      */
     public function markPaid(SubscriptionInvoice $invoice, string $method = 'manual', ?string $reference = null, ?Carbon $paidAt = null): SubscriptionInvoice
     {
-        if ($invoice->status !== 'unpaid') {
-            throw ValidationException::withMessages(['invoice' => "Bill {$invoice->number} is already {$invoice->status}."]);
-        }
-
         return DB::transaction(function () use ($invoice, $method, $reference, $paidAt) {
+            // As it is now: Stripe and the master admin may both be recording a payment.
+            $invoice->setRawAttributes(SubscriptionInvoice::lockForUpdate()->findOrFail($invoice->id)->getAttributes(), true);
+            if ($invoice->status !== 'unpaid') {
+                throw ValidationException::withMessages(['invoice' => __('Bill :number is already :status.', ['number' => $invoice->number, 'status' => __($invoice->status)])]);
+            }
             $company = $invoice->company()->lockForUpdate()->first();
 
             if ($invoice->type === 'renewal') {
@@ -317,7 +426,7 @@ class BillingService
     public function void(SubscriptionInvoice $invoice): void
     {
         if ($invoice->status !== 'unpaid') {
-            throw ValidationException::withMessages(['invoice' => "Only unpaid bills can be voided; {$invoice->number} is {$invoice->status}."]);
+            throw ValidationException::withMessages(['invoice' => __('Only unpaid bills can be voided; :number is :status.', ['number' => $invoice->number, 'status' => __($invoice->status)])]);
         }
         $invoice->update(['status' => 'void']);
     }

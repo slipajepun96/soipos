@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { toast } from 'sonner';
+import { t } from '@/lib/i18n';
 
 /**
  * One place that tells the user whether an action worked:
@@ -27,23 +28,23 @@ export function errorMessage(error) {
     if (bag) return [...new Set(Object.values(bag).flat())].join(' ');
     if (typeof response?.data?.message === 'string' && response.data.message) return response.data.message;
     if (response) return statusMessage(response.status);
-    if (error?.request) return 'Could not reach the server. Check your internet connection and try again.';
-    return error?.message || 'Unknown error.';
+    if (error?.request) return t('Could not reach the server. Check your internet connection and try again.');
+    return error?.message || t('Unknown error.');
 }
 
 function statusMessage(status) {
     return {
-        401: 'You are signed out. Sign in again and retry.',
-        403: 'You are not allowed to do that.',
-        404: 'Not found. It may have been deleted or the link is wrong.',
-        413: 'The upload is too large. Use a smaller file.',
-        419: 'Your session expired. Refresh the page and try again.',
-        429: 'Too many attempts. Please wait a minute and try again.',
-        500: 'Server error (500). Nothing was saved. Check storage/logs/laravel.log for the cause.',
-        502: 'The server is not responding (502). Try again shortly.',
-        503: 'The system is under maintenance (503). Try again in a few minutes.',
-        504: 'The server took too long to respond (504). Try again.',
-    }[status] || `Request failed (error ${status}).`;
+        401: t('You are signed out. Sign in again and retry.'),
+        403: t('You are not allowed to do that.'),
+        404: t('Not found. It may have been deleted or the link is wrong.'),
+        413: t('The upload is too large. Use a smaller file.'),
+        419: t('Your session expired. Refresh the page and try again.'),
+        429: t('Too many attempts. Please wait a minute and try again.'),
+        500: t('Server error (500). Nothing was saved. Check storage/logs/laravel.log for the cause.'),
+        502: t('The server is not responding (502). Try again shortly.'),
+        503: t('The system is under maintenance (503). Try again in a few minutes.'),
+        504: t('The server took too long to respond (504). Try again.'),
+    }[status] || t('Request failed (error {{status}}).', { status });
 }
 
 export function registerNotifications(initialPage) {
@@ -55,10 +56,10 @@ export function registerNotifications(initialPage) {
 
     router.on('error', (event) => {
         const messages = [...new Set(Object.values(event.detail.errors || {}).flat().filter(Boolean))];
-        toast.error(lastMethod === 'get' ? 'Could not load' : 'Not saved', {
+        toast.error(lastMethod === 'get' ? t('Could not load') : t('Not saved'), {
             description: messages.length
-                ? messages.slice(0, 4).join(' ') + (messages.length > 4 ? ` (+${messages.length - 4} more, see the form)` : '')
-                : 'Please check the form and try again.',
+                ? [...messages.slice(0, 4), messages.length > 4 && t('(+{{number}} more, see the form)', { number: messages.length - 4 })].filter(Boolean).join(' ')
+                : t('Please check the form and try again.'),
         });
     });
 
@@ -66,7 +67,7 @@ export function registerNotifications(initialPage) {
         const response = event.detail.response;
         const data = response?.data;
         const specific = typeof data === 'object' && typeof data?.message === 'string' && data.message;
-        toast.error(lastMethod === 'get' ? 'Could not load' : 'Not saved', {
+        toast.error(lastMethod === 'get' ? t('Could not load') : t('Not saved'), {
             description: specific || statusMessage(response?.status),
         });
         // Our server sends a JSON reason; anything else (e.g. Laravel's debug page) is kept in development.
@@ -74,7 +75,7 @@ export function registerNotifications(initialPage) {
     });
 
     router.on('exception', (event) => {
-        toast.error(lastMethod === 'get' ? 'Could not load' : 'Not saved', {
+        toast.error(lastMethod === 'get' ? t('Could not load') : t('Not saved'), {
             description: errorMessage(event.detail.exception),
         });
     });

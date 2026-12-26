@@ -31,7 +31,7 @@ class PosAppController extends Controller
     /** Called by the website while signed in inside the app: lets the app's own POS work in this store. */
     public function open(Request $request): JsonResponse
     {
-        abort_if($request->user()->is_master_admin, 403, 'Platform support uses the POS on the website.');
+        abort_if($request->user()->is_master_admin, 403, __('Platform support uses the POS on the website.'));
 
         return response()->json([
             'token' => PosDevice::issue($request->user(), CurrentStore::id()),
@@ -93,7 +93,7 @@ class PosAppController extends Controller
     public function sale(Request $request, SaleService $sales): JsonResponse
     {
         $offline = $request->boolean('offline');
-        abort_unless($offline || PosLock::hasSeller(), 423, 'Scan your code again to continue.');
+        abort_unless($offline || PosLock::hasSeller(), 423, __('Scan your code again to continue.'));
         $data = $request->validate([
             ...SaleService::rules($offline, $request->filled('table_item_ids')),
             'client_uuid' => ['required', 'uuid'],
@@ -169,6 +169,6 @@ class PosAppController extends Controller
     {
         $sales->voidWithApproval($sale, $request->all(), PosLock::recordedBy());
 
-        return response()->json(['message' => "{$sale->receipt_no} voided and stock returned."]);
+        return response()->json(['message' => __(':receipt_no voided and stock returned.', ['receipt_no' => $sale->receipt_no])]);
     }
 }

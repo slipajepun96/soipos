@@ -2,21 +2,22 @@ import { menuController } from '@ionic/core/components';
 import { Boxes, CalendarDays, ClipboardList, FileText, House, Receipt, ShoppingCart } from 'lucide-react';
 import { isBusiness } from '@/lib/plans';
 import { isCashier } from '@/lib/roles';
+import { t } from '@/lib/i18n';
 
 const STORE_NAV = [
-    { label: 'Home', route: 'dashboard', match: ['dashboard'], icon: House },
-    { label: 'POS', route: 'sales.pos', match: ['sales.pos', 'sales.events.jointPos', 'pos.lock'], icon: ShoppingCart },
-    { label: 'Sales', route: 'sales.index', match: ['sales.index', 'sales.tax'], icon: Receipt },
-    { label: 'Pre-orders', route: 'preorders.index', match: ['preorders.*'], icon: ClipboardList },
-    { label: 'Quotes & Invoices', route: 'sales.invoices.index', match: ['sales.invoices.*', 'sales.quotations.*'], icon: FileText },
-    { label: 'Events', route: 'sales.events.index', match: ['sales.events.index', 'sales.events.show'], icon: CalendarDays },
-    { label: 'Inventory', route: 'inventory.index', match: ['inventory.*', 'product.*', 'productCategories.*', 'supplier.*'], icon: Boxes },
+    { label: t('Home'), route: 'dashboard', match: ['dashboard'], icon: House },
+    { label: t('POS'), route: 'sales.pos', match: ['sales.pos', 'sales.events.jointPos', 'pos.lock'], icon: ShoppingCart },
+    { label: t('Sales'), route: 'sales.index', match: ['sales.index', 'sales.tax'], icon: Receipt },
+    { label: t('Pre-orders'), route: 'preorders.index', match: ['preorders.*'], icon: ClipboardList },
+    { label: t('Quotes & Invoices'), route: 'sales.invoices.index', match: ['sales.invoices.*', 'sales.quotations.*'], icon: FileText },
+    { label: t('Events'), route: 'sales.events.index', match: ['sales.events.index', 'sales.events.show'], icon: CalendarDays },
+    { label: t('Inventory'), route: 'inventory.index', match: ['inventory.*', 'product.*', 'productCategories.*', 'supplier.*'], icon: Boxes },
 ];
 
 export const ADMIN_NAV = [
-    { label: 'Companies', route: 'admin.dashboard', match: ['admin.dashboard', 'admin.companies.*'] },
-    { label: 'Users', route: 'admin.users.index', match: ['admin.users.*'] },
-    { label: 'Pricing', route: 'admin.pricing.edit', match: ['admin.pricing.*'] },
+    { label: t('Companies'), route: 'admin.dashboard', match: ['admin.dashboard', 'admin.companies.*'] },
+    { label: t('Users'), route: 'admin.users.index', match: ['admin.users.*'] },
+    { label: t('Pricing'), route: 'admin.pricing.edit', match: ['admin.pricing.*'] },
 ];
 
 export const isActive = (item) => item.match.some((pattern) => route().current(pattern));
@@ -35,13 +36,13 @@ export function storeLinks({ auth: { user }, store, company }) {
     const posOnly = isCashier(user);
 
     return [
-        (company?.store_count ?? 0) > 1 && { label: 'Switch store', href: route('store.choose') },
-        !posOnly && { label: 'Profile', href: route('profile.edit') },
+        (company?.store_count ?? 0) > 1 && { label: t('Switch store'), href: route('store.choose') },
+        !posOnly && { label: t('Profile'), href: route('profile.edit') },
         // Owners reach their stores, members and subscription even before choosing a store.
-        !posOnly && (store || company?.is_owner) && { label: 'Settings', href: route(store ? 'settings.edit' : 'company.show') },
-        !posOnly && store && { label: 'Setup guide', href: route('setup.show') },
-        !posOnly && store && { label: 'About', href: route('about') },
-        user.is_master_admin && { label: 'Master admin', href: route('admin.dashboard') },
+        !posOnly && (store || company?.is_owner) && { label: t('Settings'), href: route(store ? 'settings.edit' : 'company.show') },
+        !posOnly && store && { label: t('Setup guide'), href: route('setup.show') },
+        !posOnly && store && { label: t('About'), href: route('about') },
+        user.is_master_admin && { label: t('Master admin'), href: route('admin.dashboard') },
     ].filter(Boolean);
 }
 

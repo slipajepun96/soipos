@@ -31,7 +31,7 @@ class ProfileController extends Controller
         // Name only: the email is the login and is changed by the company owner.
         $request->user()->update(['name' => $request->validated('name')]);
 
-        return Redirect::route('profile.edit')->with(['type' => 'success', 'message' => 'Profile saved.']);
+        return Redirect::route('profile.edit')->with(['type' => 'success', 'message' => __('Profile saved.')]);
     }
 
     /** Change your own password (needs the current one). */
@@ -41,12 +41,12 @@ class ProfileController extends Controller
             'current_password' => ['required', 'current_password'],
             'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::defaults(), 'different:current_password'],
         ], [
-            'current_password.current_password' => 'The current password is wrong.',
-            'password.different' => 'Choose a password different from the current one.',
+            'current_password.current_password' => __('The current password is wrong.'),
+            'password.different' => __('Choose a password different from the current one.'),
         ]);
 
         $request->user()->update(['password' => $validated['password']]);
 
-        return back()->with(['type' => 'success', 'message' => 'Password changed.']);
+        return back()->with(['type' => 'success', 'message' => __('Password changed.')]);
     }
 }

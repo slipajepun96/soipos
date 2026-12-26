@@ -42,7 +42,7 @@ class TableOrderService
                 ['dining_table_id' => $table->id, 'status' => 'open'], ['table_name' => $table->name],
             );
             if ($order->items()->count() + count($items) > self::MAX_OPEN_ITEMS) {
-                throw ValidationException::withMessages(['items' => 'This order is full. Please ask our staff.']);
+                throw ValidationException::withMessages(['items' => __('This order is full. Please ask our staff.')]);
             }
 
             $products = Product::where('is_active', '1')->whereIn('id', collect($items)->pluck('product_id'))->get()->keyBy('id');
@@ -50,13 +50,13 @@ class TableOrderService
             $asked = [];
             foreach ($items as $item) {
                 $product = $products->get($item['product_id'])
-                    ?? throw ValidationException::withMessages(['items' => 'Something you chose is no longer available. Refresh the page and try again.']);
+                    ?? throw ValidationException::withMessages(['items' => __('Something you chose is no longer available. Refresh the page and try again.')]);
                 $asked[$product->id] = ($asked[$product->id] ?? 0) + (float) $item['quantity'];
                 $available = $left[$product->id] ?? null;
                 if ($available !== null && $asked[$product->id] - $available > 0.0001) {
                     throw ValidationException::withMessages(['items' => $available > 0
-                        ? "Only {$available} {$product->product_name} left."
-                        : "{$product->product_name} is sold out."]);
+                        ? __('Only :available :product left.', ['available' => $available, 'product' => $product->product_name])
+                        : __(':product is sold out.', ['product' => $product->product_name])]);
                 }
                 $order->items()->create([
                     'batch' => $batch,
@@ -79,7 +79,7 @@ class TableOrderService
         DB::transaction(function () use ($item, $by) {
             $item = TableOrderItem::lockForUpdate()->findOrFail($item->id);
             if ($item->sale_id) {
-                throw ValidationException::withMessages(['item' => 'This item is already paid.']);
+                throw ValidationException::withMessages(['item' => __('This item is already paid.')]);
             }
             $item->update(['removed_at' => $item->removed_at ?? now(), 'removed_by' => $item->removed_by ?? $by]);
             $this->closeIfDone($item->table_order_id);
@@ -96,12 +96,12 @@ class TableOrderService
         $items = TableOrderItem::whereIn('id', $itemIds)->whereNull('sale_id')->whereNull('removed_at')->lockForUpdate()->get();
         if (! $alreadyPaid) {
             if ($items->count() !== count(array_unique($itemIds))) {
-                throw ValidationException::withMessages(['table_item_ids' => 'This table\'s order changed or was already paid. Open the table again.']);
+                throw ValidationException::withMessages(['table_item_ids' => __('This table\'s order changed or was already paid. Open the table again.')]);
             }
             $sold = $sale->items()->get()->groupBy('product_id')->map->sum('quantity');
             foreach ($items->groupBy('product_id') as $productId => $ordered) {
                 if ($ordered->sum('quantity') - ($sold[$productId] ?? 0) > 0.0001) {
-                    throw ValidationException::withMessages(['table_item_ids' => "{$ordered[0]->name}: the quantity is less than the table ordered. Take it off the table's order first."]);
+                    throw ValidationException::withMessages(['table_item_ids' => __(':name: the quantity is less than the table ordered. Take it off the table\'s order first.', ['name' => $ordered[0]->name])]);
                 }
             }
         }

@@ -12,13 +12,14 @@ import InventoryPage from '@/Components/inventory/InventoryPage';
 import { QuoteInvoiceTabs } from '@/Components/LinkTabs';
 import { formatDate, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const FILTERS = [
-    { key: 'open', label: 'Open', test: (q) => q.status === 'open' && !q.is_expired },
-    { key: 'expired', label: 'Expired', test: (q) => q.is_expired },
-    { key: 'invoiced', label: 'Invoiced', test: (q) => q.status === 'invoiced' },
-    { key: 'declined', label: 'Declined', test: (q) => q.status === 'declined' },
-    { key: 'all', label: 'All', test: () => true },
+    { key: 'open', label: t('Open'), test: (q) => q.status === 'open' && !q.is_expired },
+    { key: 'expired', label: t('Expired'), test: (q) => q.is_expired },
+    { key: 'invoiced', label: t('Invoiced'), test: (q) => q.status === 'invoiced' },
+    { key: 'declined', label: t('Declined'), test: (q) => q.status === 'declined' },
+    { key: 'all', label: t('All'), test: () => true },
 ];
 
 export default function QuotationsIndex({ quotations = [] }) {
@@ -35,16 +36,16 @@ export default function QuotationsIndex({ quotations = [] }) {
 
     return (
         <InventoryPage
-            title="Quotes & Invoices"
-            description="Prices offered to customers. Stock is only taken once you create the invoice."
-            actions={<Button asChild><Link href={route('sales.quotations.create')}><Plus />New quotation</Link></Button>}
+            title={t('Quotes & Invoices')}
+            description={t('Prices offered to customers. Stock is only taken once you create the invoice.')}
+            actions={<Button asChild><Link href={route('sales.quotations.create')}><Plus />{t('New quotation')}</Link></Button>}
         >
             <QuoteInvoiceTabs current="quotations" />
             <Card>
                 <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="relative w-full sm:max-w-xs">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search quotation, customer…" className="pl-8" />
+                        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search quotation, customer…')} className="pl-8" />
                     </div>
                     <div className="inline-flex flex-wrap rounded-md border p-0.5">
                         {FILTERS.map((f) => (
@@ -64,12 +65,12 @@ export default function QuotationsIndex({ quotations = [] }) {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="pl-4">Quotation</TableHead>
-                            <TableHead>Customer</TableHead>
-                            <TableHead>Valid until</TableHead>
-                            <TableHead className="text-right">Total (RM)</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="pr-4 text-right">Actions</TableHead>
+                            <TableHead className="pl-4">{t('Quotation')}</TableHead>
+                            <TableHead>{t('Customer')}</TableHead>
+                            <TableHead>{t('Valid until')}</TableHead>
+                            <TableHead className="text-right">{t('Total (RM)')}</TableHead>
+                            <TableHead>{t('Status')}</TableHead>
+                            <TableHead className="pr-4 text-right">{t('Actions')}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -79,7 +80,7 @@ export default function QuotationsIndex({ quotations = [] }) {
                                     <a href={route('sales.quotations.pdf', q.id)} target="_blank" rel="noopener" className="whitespace-nowrap font-medium underline-offset-4 hover:underline">{q.quote_no}</a>
                                     <div className="text-xs text-muted-foreground">
                                         {formatDate(q.quote_date)}
-                                        {q.version > 1 && <> · <button type="button" onClick={() => setHistory(q)} className="underline underline-offset-4 hover:text-foreground">Rev. {q.version}</button></>}
+                                        {q.version > 1 && <> · <button type="button" onClick={() => setHistory(q)} className="underline underline-offset-4 hover:text-foreground">{t('Rev. {{version}}', { version: q.version })}</button></>}
                                     </div>
                                 </TableCell>
                                 <TableCell>
@@ -98,22 +99,22 @@ export default function QuotationsIndex({ quotations = [] }) {
                                     <div className="flex items-center justify-end gap-1">
                                         {q.status === 'open' && (
                                             <Button size="sm" variant="outline" asChild>
-                                                <Link href={route('sales.invoices.create', { quotation: q.id })}>Create invoice</Link>
+                                                <Link href={route('sales.invoices.create', { quotation: q.id })}>{t('Create invoice')}</Link>
                                             </Button>
                                         )}
                                         <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                            <a href={route('sales.quotations.pdf', q.id)} target="_blank" rel="noopener" aria-label={`PDF of ${q.quote_no}`} title="PDF"><FileText /></a>
+                                            <a href={route('sales.quotations.pdf', q.id)} target="_blank" rel="noopener" aria-label={t('PDF of {{quote_no}}', { quote_no: q.quote_no })} title="PDF"><FileText /></a>
                                         </Button>
                                         {q.status !== 'invoiced' && (
                                             <>
                                                 <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                                    <Link href={route('sales.quotations.edit', q.id)} aria-label={`Edit ${q.quote_no}`} title="Edit"><Pencil /></Link>
+                                                    <Link href={route('sales.quotations.edit', q.id)} aria-label={t('Edit {{quote_no}}', { quote_no: q.quote_no })} title={t('Edit')}><Pencil /></Link>
                                                 </Button>
                                                 <Button
                                                     variant="ghost" size="icon" className="h-8 w-8"
                                                     onClick={() => router.post(route('sales.quotations.decline', q.id), {}, { preserveScroll: true })}
-                                                    aria-label={q.status === 'declined' ? `Reopen ${q.quote_no}` : `Mark ${q.quote_no} as declined`}
-                                                    title={q.status === 'declined' ? 'Reopen' : 'Mark as declined'}
+                                                    aria-label={q.status === 'declined' ? t('Reopen {{quote_no}}', { quote_no: q.quote_no }) : t('Mark {{quote_no}} as declined', { quote_no: q.quote_no })}
+                                                    title={q.status === 'declined' ? t('Reopen') : t('Mark as declined')}
                                                 >
                                                     {q.status === 'declined' ? <RotateCcw /> : <Ban />}
                                                 </Button>
@@ -126,20 +127,20 @@ export default function QuotationsIndex({ quotations = [] }) {
                         {rows.length === 0 && (
                             <TableRow>
                                 <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                                    {quotations.length === 0 ? 'No quotations yet.' : 'No quotations here.'}
+                                    {quotations.length === 0 ? t('No quotations yet.') : t('No quotations here.')}
                                 </TableCell>
                             </TableRow>
                         )}
                     </TableBody>
                 </Table>
-                <div className="border-t px-4 py-3 text-sm text-muted-foreground">{rows.length} of {quotations.length} quotations</div>
+                <div className="border-t px-4 py-3 text-sm text-muted-foreground">{t('{{shown}} of {{total}} quotations', { shown: rows.length, total: quotations.length })}</div>
             </Card>
 
             <Dialog open={!!history} onOpenChange={(open) => !open && setHistory(null)}>
                 <DialogContent className="max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>{history?.quote_no}</DialogTitle>
-                        <DialogDescription>Every version of this quotation.</DialogDescription>
+                        <DialogDescription>{t('Every version of this quotation.')}</DialogDescription>
                     </DialogHeader>
                     {history && <VersionHistory document={history} issuedBy={history.created_by} currentPdf={route('sales.quotations.pdf', history.id)} />}
                 </DialogContent>
@@ -149,8 +150,8 @@ export default function QuotationsIndex({ quotations = [] }) {
 }
 
 function StatusBadge({ quotation: q }) {
-    if (q.status === 'invoiced') return <Badge variant="secondary">Invoiced</Badge>;
-    if (q.status === 'declined') return <Badge variant="outline">Declined</Badge>;
-    if (q.is_expired) return <Badge variant="destructive">Expired</Badge>;
-    return <Badge>Open</Badge>;
+    if (q.status === 'invoiced') return <Badge variant="secondary">{t('Invoiced')}</Badge>;
+    if (q.status === 'declined') return <Badge variant="outline">{t('Declined')}</Badge>;
+    if (q.is_expired) return <Badge variant="destructive">{t('Expired')}</Badge>;
+    return <Badge>{t('Open')}</Badge>;
 }

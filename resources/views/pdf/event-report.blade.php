@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
-    <title>Event report {{ $event->name }}</title>
+    <title>{{ __('Event report :name', ['name' => $event->name]) }}</title>
     @php
         $money = fn ($v) => number_format((float) $v, 2);
         $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ','), '0'), '.');
@@ -44,7 +44,7 @@
     <table>
         <tr>
             <td>
-                <div class="label">Event report</div>
+                <div class="label">{{ __('Event report') }}</div>
                 <h1>{{ $event->name }}</h1>
                 <div class="muted">
                     {{ $date($event->start_date) }}@if ($event->end_date && $event->end_date != $event->start_date) – {{ $date($event->end_date) }}@endif
@@ -62,42 +62,42 @@
 
     <table class="stats">
         <tr>
-            <td><div class="label">Net sales</div><div class="value">RM {{ $money($summary['net']) }}</div>@if ($summary['tax'] > 0)<div class="muted">incl. RM {{ $money($summary['tax']) }} tax</div>@endif</td>
-            <td><div class="label">Transactions</div><div class="value">{{ $summary['count'] }}</div><div class="muted">Avg RM {{ $money($summary['average']) }}</div></td>
-            <td><div class="label">Items sold</div><div class="value">{{ $qty($summary['items_sold']) }}</div></td>
-            <td><div class="label">Gross profit</div><div class="value">RM {{ $money($summary['profit']) }}</div><div class="muted">{{ $summary['margin'] }}% margin</div></td>
+            <td><div class="label">{{ __('Net sales') }}</div><div class="value">RM {{ $money($summary['net']) }}</div>@if ($summary['tax'] > 0)<div class="muted">{{ __('incl. RM :tax tax', ['tax' => $money($summary['tax'])]) }}</div>@endif</td>
+            <td><div class="label">{{ __('Transactions') }}</div><div class="value">{{ $summary['count'] }}</div><div class="muted">{{ __('Avg RM :average', ['average' => $money($summary['average'])]) }}</div></td>
+            <td><div class="label">{{ __('Items sold') }}</div><div class="value">{{ $qty($summary['items_sold']) }}</div></td>
+            <td><div class="label">{{ __('Gross profit') }}</div><div class="value">RM {{ $money($summary['profit']) }}</div><div class="muted">{{ __(':margin% margin', ['margin' => $summary['margin']]) }}</div></td>
         </tr>
         <tr>
-            <td><div class="label">Discounts</div><div class="value">RM {{ $money($summary['discount']) }}</div></td>
-            <td><div class="label">Cost of goods</div><div class="value">RM {{ $money($summary['cost']) }}</div></td>
-            <td><div class="label">Collected</div><div class="value">RM {{ $money($summary['collected']) }}</div></td>
-            <td><div class="label">Outstanding</div><div class="value">RM {{ $money($summary['outstanding']) }}</div>@if ($summary['voided'])<div class="muted">{{ $summary['voided'] }} voided (RM {{ $money($summary['voided_total']) }})</div>@endif</td>
+            <td><div class="label">{{ __('Discounts') }}</div><div class="value">RM {{ $money($summary['discount']) }}</div></td>
+            <td><div class="label">{{ __('Cost of goods') }}</div><div class="value">RM {{ $money($summary['cost']) }}</div></td>
+            <td><div class="label">{{ __('Collected') }}</div><div class="value">RM {{ $money($summary['collected']) }}</div></td>
+            <td><div class="label">{{ __('Outstanding') }}</div><div class="value">RM {{ $money($summary['outstanding']) }}</div>@if ($summary['voided'])<div class="muted">{{ __(':voided voided (RM :voided_total)', ['voided' => $summary['voided'], 'voided_total' => $money($summary['voided_total'])]) }}</div>@endif</td>
         </tr>
     </table>
 
     <table class="two">
         <tr>
             <td class="col">
-                <h2>By payment method</h2>
+                <h2>{{ __('By payment method') }}</h2>
                 <table class="list">
-                    <thead><tr><th>Method</th><th class="right">Payments</th><th class="right">Amount (RM)</th></tr></thead>
+                    <thead><tr><th>{{ __('Method') }}</th><th class="right">{{ __('Payments') }}</th><th class="right">{{ __('Amount (RM)') }}</th></tr></thead>
                     <tbody>
                         @foreach ($by_method as $m)
                             <tr><td>{{ $m['method'] }}</td><td class="right">{{ $m['count'] }}</td><td class="right">{{ $money($m['total']) }}</td></tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr><td>Total</td><td class="right">{{ collect($by_method)->sum('count') }}</td><td class="right">{{ $money($summary['collected']) }}</td></tr></tfoot>
+                    <tfoot><tr><td>{{ __('Total') }}</td><td class="right">{{ collect($by_method)->sum('count') }}</td><td class="right">{{ $money($summary['collected']) }}</td></tr></tfoot>
                 </table>
             </td>
             <td class="col" style="padding-right: 0">
-                <h2>By day</h2>
+                <h2>{{ __('By day') }}</h2>
                 <table class="list">
-                    <thead><tr><th>Date</th><th class="right">Sales</th><th class="right">Net (RM)</th></tr></thead>
+                    <thead><tr><th>{{ __('Date') }}</th><th class="right">{{ __('Sales') }}</th><th class="right">{{ __('Net (RM)') }}</th></tr></thead>
                     <tbody>
                         @forelse ($by_day as $d)
                             <tr><td>{{ $date($d['date']) }}</td><td class="right">{{ $d['count'] }}</td><td class="right">{{ $money($d['net']) }}</td></tr>
                         @empty
-                            <tr><td colspan="3" class="muted">No sales.</td></tr>
+                            <tr><td colspan="3" class="muted">{{ __('No sales.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -107,14 +107,14 @@
 
     @if (! empty($joint) && $joint['role'] === 'host')
         @php $methods = collect($joint['collected_by_method'])->filter(fn ($v) => $v > 0)->keys(); @endphp
-        <h2>Joint event settlement</h2>
-        <div class="muted" style="margin-bottom: 4px">Joint POS sales by store. All payments were collected by {{ $shop['store_name'] }}.</div>
+        <h2>{{ __('Joint event settlement') }}</h2>
+        <div class="muted" style="margin-bottom: 4px">{{ __('Joint POS sales by store. All payments were collected by :store_name.', ['store_name' => $shop['store_name']]) }}</div>
         <table class="list">
             <thead>
                 <tr>
-                    <th>Store</th><th class="right">Sales</th>
+                    <th>{{ __('Store') }}</th><th class="right">{{ __('Sales') }}</th>
                     @foreach ($methods as $m)<th class="right">{{ $m }}</th>@endforeach
-                    <th class="right">Total (RM)</th><th class="right">Paid out (RM)</th><th class="right">Owed (RM)</th>
+                    <th class="right">{{ __('Total (RM)') }}</th><th class="right">{{ __('Paid out (RM)') }}</th><th class="right">{{ __('Owed (RM)') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -131,33 +131,33 @@
             </tbody>
             <tfoot>
                 <tr>
-                    <td>Collected</td><td></td>
+                    <td>{{ __('Collected') }}</td><td></td>
                     @foreach ($methods as $m)<td class="right">{{ $money($joint['collected_by_method'][$m]) }}</td>@endforeach
                     <td class="right">{{ $money($joint['collected']) }}</td><td></td><td class="right">{{ $money($joint['balance']) }}</td>
                 </tr>
             </tfoot>
         </table>
     @elseif (! empty($joint) && $joint['role'] === 'partner')
-        <h2>Joint event</h2>
+        <h2>{{ __('Joint event') }}</h2>
         <table class="list">
             <tbody>
-                <tr><td>Hosted by</td><td class="right">{{ $joint['host']['name'] }}</td></tr>
-                <tr><td>Collected by host for this store</td><td class="right">RM {{ $money($joint['owed']) }}</td></tr>
-                <tr><td>Paid to this store</td><td class="right">RM {{ $money($joint['settled_amount'] ?? 0) }}{{ $joint['settled_at'] ? ' on '.$joint['settled_at']->format('d/m/Y') : '' }}</td></tr>
-                <tr><td class="bold">Still owed</td><td class="right bold">RM {{ $money($joint['balance']) }}</td></tr>
+                <tr><td>{{ __('Hosted by') }}</td><td class="right">{{ $joint['host']['name'] }}</td></tr>
+                <tr><td>{{ __('Collected by host for this store') }}</td><td class="right">RM {{ $money($joint['owed']) }}</td></tr>
+                <tr><td>{{ __('Paid to this store') }}</td><td class="right">RM {{ $money($joint['settled_amount'] ?? 0) }}{{ $joint['settled_at'] ? ' on '.$joint['settled_at']->format('d/m/Y') : '' }}</td></tr>
+                <tr><td class="bold">{{ __('Still owed') }}</td><td class="right bold">RM {{ $money($joint['balance']) }}</td></tr>
             </tbody>
         </table>
     @endif
 
-    <h2>Products sold</h2>
+    <h2>{{ __('Products sold') }}</h2>
     <table class="list">
         <thead>
             <tr>
-                <th>Product</th>
-                <th class="right">Qty</th>
-                <th class="right">Revenue (RM)</th>
-                <th class="right">Cost (RM)</th>
-                <th class="right">Profit (RM)</th>
+                <th>{{ __('Product') }}</th>
+                <th class="right">{{ __('Qty') }}</th>
+                <th class="right">{{ __('Revenue (RM)') }}</th>
+                <th class="right">{{ __('Cost (RM)') }}</th>
+                <th class="right">{{ __('Profit (RM)') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -170,13 +170,13 @@
                     <td class="right">{{ $money($p['profit']) }}</td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="muted">No products sold.</td></tr>
+                <tr><td colspan="5" class="muted">{{ __('No products sold.') }}</td></tr>
             @endforelse
         </tbody>
         @if (count($products))
             <tfoot>
                 <tr>
-                    <td>Total (before order discounts)</td>
+                    <td>{{ __('Total (before order discounts)') }}</td>
                     <td class="right">{{ $qty($summary['items_sold']) }}</td>
                     <td class="right">{{ $money(collect($products)->sum('revenue')) }}</td>
                     <td class="right">{{ $money($summary['cost']) }}</td>
@@ -186,39 +186,39 @@
         @endif
     </table>
 
-    <h2>Transactions</h2>
+    <h2>{{ __('Transactions') }}</h2>
     <table class="list">
         <thead>
             <tr>
-                <th>Date / time</th>
-                <th>Number</th>
-                <th>Customer</th>
-                <th>Payment</th>
-                <th class="right">Items</th>
-                <th class="right">Total (RM)</th>
+                <th>{{ __('Date / time') }}</th>
+                <th>{{ __('Number') }}</th>
+                <th>{{ __('Customer') }}</th>
+                <th>{{ __('Payment') }}</th>
+                <th class="right">{{ __('Items') }}</th>
+                <th class="right">{{ __('Total (RM)') }}</th>
             </tr>
         </thead>
         <tbody>
             @forelse ($sales as $s)
                 <tr @if ($s->status === 'voided') class="muted" @endif>
                     <td>{{ $s->created_at->format('d/m/Y H:i') }}</td>
-                    <td>{{ $s->receipt_no }}@if ($s->status === 'voided') (void)@endif</td>
-                    <td>{{ $s->customer_company ?: $s->customer_name }}</td>
-                    <td>{{ $s->payment_method ?: 'Pay later' }}</td>
+                    <td>{{ $s->receipt_no }}@if ($s->status === 'voided') {{ __('(void)') }}@endif</td>
+                    <td>{{ $s->customer_company ?: __($s->customer_name) }}</td>
+                    <td>{{ $s->payment_method ?: __('Pay later') }}</td>
                     <td class="right">{{ $s->items_count }}</td>
                     <td class="right">@if ($s->status === 'voided')<s>{{ $money($s->total) }}</s>@else{{ $money($s->total) }}@endif</td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="muted">No transactions.</td></tr>
+                <tr><td colspan="6" class="muted">{{ __('No transactions.') }}</td></tr>
             @endforelse
         </tbody>
     </table>
 
     @if ($event->notes)
-        <h2>Notes</h2>
+        <h2>{{ __('Notes') }}</h2>
         <div>{!! nl2br(e($event->notes)) !!}</div>
     @endif
 
-    <div class="footer">Generated on {{ now()->format('d/m/Y H:i') }}</div>
+    <div class="footer">{{ __('Generated on :value', ['value' => now()->format('d/m/Y H:i')]) }}</div>
 </body>
 </html>

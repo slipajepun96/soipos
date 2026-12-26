@@ -49,7 +49,7 @@ class PosTableController extends Controller
         ]);
         $this->orders->add($table, $data['items'], $data['batch'], PosLock::recordedBy()?->name ?? 'Staff');
 
-        return response()->json(['message' => "Order added for table {$table->name}."], 201);
+        return response()->json(['message' => __('Order added for table :name.', ['name' => $table->name])], 201);
     }
 
     public function serve(Request $request, TableOrderItem $item): JsonResponse

@@ -41,10 +41,10 @@ class ChipService
     {
         $client = new ChipClient($brandId, $secretKey);
         $method = array_values(array_intersect(self::METHODS, $client->paymentMethods()))[0]
-            ?? throw new ChipException('DuitNow QR is not active on this CHIP brand. Ask CHIP to turn it on, then save again.');
+            ?? throw new ChipException(__('DuitNow QR is not active on this CHIP brand. Ask CHIP to turn it on, then save again.'));
         $publicKey = $client->publicKey();
         if (! openssl_pkey_get_public($publicKey)) {
-            throw new ChipException('CHIP did not give its public key. Try again.');
+            throw new ChipException(__('CHIP did not give its public key. Try again.'));
         }
 
         return ['brand_id' => $brandId, 'secret_key' => $secretKey, 'public_key' => $publicKey, 'method' => $method];
@@ -55,10 +55,10 @@ class ChipService
     {
         $company = Company::find(CurrentCompany::id());
         if (! $company?->chip_enabled || ! $company->chip_settings) {
-            throw ValidationException::withMessages(['payment_method' => 'CHIP payments are switched off. Refresh the page.']);
+            throw ValidationException::withMessages(['payment_method' => __('CHIP payments are switched off. Refresh the page.')]);
         }
         if ($data['pay_later'] ?? false) {
-            throw ValidationException::withMessages(['pay_later' => 'A QR payment is paid now, not later.']);
+            throw ValidationException::withMessages(['pay_later' => __('A QR payment is paid now, not later.')]);
         }
         unset($data['sale_date'], $data['payment_amount'], $data['amount_tendered']);
         $data['payment_method'] = 'E-Wallet';
@@ -83,7 +83,7 @@ class ChipService
         try {
             $purchase = $this->client($company)->createPurchase($this->request($payment, $company));
             if (empty($purchase['id']) || empty($purchase['checkout_url']) || ! str_starts_with($purchase['checkout_url'], 'https://')) {
-                throw new ChipException('CHIP did not give a payment page. Try again.');
+                throw new ChipException(__('CHIP did not give a payment page. Try again.'));
             }
         } catch (ChipException $e) {
             $payment->update(['status' => 'failed', 'error' => $e->getMessage()]);
@@ -140,7 +140,7 @@ class ChipService
     public function settle(ChipPayment $payment, array $purchase): ChipPayment
     {
         if (($purchase['id'] ?? null) !== $payment->purchase_id) {
-            throw new ChipException('CHIP answered about another payment.');
+            throw new ChipException(__('CHIP answered about another payment.'));
         }
         $status = $purchase['status'] ?? '';
         if (isset(self::ENDED[$status])) {
@@ -154,7 +154,7 @@ class ChipService
         $details = $purchase['purchase'] ?? [];
         if (($details['currency'] ?? null) !== 'MYR' || (int) ($details['total'] ?? -1) !== (int) round($payment->amount * 100)) {
             Log::error('CHIP payment with another amount', ['payment' => $payment->id]);
-            throw new ChipException('CHIP reports another amount than this sale. Check the payment in the CHIP portal.');
+            throw new ChipException(__('CHIP reports another amount than this sale. Check the payment in the CHIP portal.'));
         }
 
         // Money was received: keep that fact whatever happens to the sale.
@@ -204,7 +204,7 @@ class ChipService
             ));
         } catch (Throwable $e) {
             report($e);
-            $reason = $e instanceof ValidationException ? $e->getMessage() : 'The server had a problem.';
+            $reason = $e instanceof ValidationException ? $e->getMessage() : __('The server had a problem.');
             ChipPayment::withoutGlobalScope('store')->whereKey($payment->id)->whereNull('sale_id')->update(['error' => $reason]);
         }
 

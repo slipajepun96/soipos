@@ -17,6 +17,7 @@ import {
 // import 'leaflet-defaulticon-compatibility';
 // import 'leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility.css';
 import { useForm } from '@inertiajs/react';
+import { t } from '@/lib/i18n';
 // import { Input } from '@/Components/ui/input';
 // import { Label } from '@/Components/ui/label';
 
@@ -80,12 +81,12 @@ export default function AddSupplier({ }) {
         <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
             <DialogTrigger asChild>
                 <PrimaryButton variant="outline" className=''>
-                    Add New Supplier
+                    {t('Add New Supplier')}
                 </PrimaryButton>
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Add New Supplier</DialogTitle>
+                    <DialogTitle>{t('Add New Supplier')}</DialogTitle>
                     {/* <DialogDescription>
                         Anyone who has this link will be able to view this.
                     </DialogDescription> */}
@@ -98,7 +99,7 @@ export default function AddSupplier({ }) {
                                     htmlFor="supplier_name"
                                     value={
                                         <>
-                                            Supplier Name <span className="text-destructive">*</span>
+                                            {t('Supplier Name')} <span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
@@ -124,7 +125,7 @@ export default function AddSupplier({ }) {
                                         htmlFor="supplier_rob_num"
                                         value={
                                             <>
-                                                ROB / ROC Number <span className="text-destructive">*</span>
+                                                {t('ROB / ROC Number')} <span className="text-destructive">*</span>
                                             </>
                                         }
                                     />
@@ -147,7 +148,7 @@ export default function AddSupplier({ }) {
                                 <div>
                                     <InputLabel
                                         htmlFor="supplier_tax_identification_num"
-                                        value="LHDN Tax Identification Number (TIN)"
+                                        value={t('LHDN Tax Identification Number (TIN)')}
                                     />
                                     <TextInput
                                         id="supplier_tax_identification_num"
@@ -174,7 +175,7 @@ export default function AddSupplier({ }) {
                                         htmlFor="supplier_phone_num"
                                         value={
                                         <>
-                                            Phone Number <span className="text-destructive">*</span>
+                                            {t('Phone Number')} <span className="text-destructive">*</span>
                                         </>
                                     }
                                     />
@@ -199,7 +200,7 @@ export default function AddSupplier({ }) {
                                         htmlFor="supplier_email"
                                         value={
                                         <>
-                                            Email Address <span className="text-destructive">*</span>
+                                            {t('Email Address')} <span className="text-destructive">*</span>
                                         </>
                                     }
                                     />
@@ -228,7 +229,7 @@ export default function AddSupplier({ }) {
                                     htmlFor="supplier_address"
                                     value={
                                         <>
-                                            Address <span className="text-destructive">*</span>
+                                            {t('Address')} <span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
@@ -255,7 +256,7 @@ export default function AddSupplier({ }) {
                                 <div>
                                     <InputLabel
                                         htmlFor="supplier_contact_person"
-                                        value="Supplier Contact Person"
+                                        value={t('Supplier Contact Person')}
                                     />
                                     <TextInput
                                         id="supplier_contact_person"
@@ -279,7 +280,7 @@ export default function AddSupplier({ }) {
                             <div>
                                 <InputLabel
                                     htmlFor="supplier_remark"
-                                    value="Remarks (if any)"
+                                    value={t('Remarks (if any)')}
                                 />
                                 <TextInput
                                     id="supplier_remark"
@@ -302,7 +303,7 @@ export default function AddSupplier({ }) {
                             </div>
                         </div>
                         <PrimaryButton disabled={processing}>
-                            Save Supplier
+                            {t('Save Supplier')}
                         </PrimaryButton>
                     </div>
                 </form>

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { t } from '@/lib/i18n';
 
 const FRAME_ID = 'print-frame';
 
@@ -29,7 +30,7 @@ export async function printPdf(url) {
     }
     const frame = document.createElement('iframe');
     frame.id = FRAME_ID;
-    frame.title = 'Print';
+    frame.title = t('Print');
     frame.setAttribute('aria-hidden', 'true');
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
     const loaded = new Promise((resolve) => { frame.onload = resolve; });

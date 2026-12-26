@@ -27,14 +27,14 @@ class EnsureSubscriptionActive
         }
 
         $message = $company->billingStatus() === 'suspended'
-            ? 'This account is suspended.'.($company->suspended_reason ? " {$company->suspended_reason}" : '')
-            : 'The subscription has expired.';
+            ? __('This account is suspended.').($company->suspended_reason ? " {$company->suspended_reason}" : '')
+            : __('The subscription has expired.');
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => $message.' Renew it to continue.'], 402);
+            return response()->json(['message' => $message.' '.__('Renew it to continue.')], 402);
         }
         if (! NativeApp::is($request) && $user?->isOwner() && $user->company_id === $company->id) {
-            return redirect()->route('company.show', ['tab' => 'billing'])->with(['type' => 'error', 'message' => $message.' Pay the bill below to continue.']);
+            return redirect()->route('company.show', ['tab' => 'billing'])->with(['type' => 'error', 'message' => $message.' '.__('Pay the bill below to continue.')]);
         }
 
         return Inertia::render('Company/Inactive', ['message' => $message, 'companyName' => $company->name])

@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+
 /** Sale totals with tax and service charge. Same rules and rounding as app/Support/Tax.php. */
 
 const sen = (rm) => Math.round((Number(rm || 0) + Number.EPSILON) * 100);
@@ -69,7 +71,7 @@ export function addQuotes(quotes) {
 export function taxRows({ taxLines, name, inclusive }) {
     return (taxLines || []).filter((l) => l.rate > 0 && l.taxable > 0).map((l) => ({
         key: l.rate,
-        label: `${inclusive ? 'Includes ' : ''}${name} ${percent(l.rate)} on ${l.taxable.toFixed(2)}`,
+        label: t(inclusive ? 'Includes {{name}} {{rate}} on {{amount}}' : '{{name}} {{rate}} on {{amount}}', { name, rate: percent(l.rate), amount: l.taxable.toFixed(2) }),
         amount: l.tax,
     }));
 }

@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Alert, AlertDescription } from '@/Components/ui/alert';
 import { Button } from '@/Components/ui/button';
+import { t } from '@/lib/i18n';
 
 /** Standard page: title row with optional back button, description and actions, then the content. */
 export default function InventoryPage({ title, description, backHref, actions, children }) {
@@ -16,7 +17,7 @@ export default function InventoryPage({ title, description, backHref, actions, c
                     <div className="flex items-start gap-3">
                         {backHref && (
                             <Button variant="outline" size="icon" asChild className="mt-0.5 shrink-0">
-                                <Link href={backHref} aria-label="Back"><ArrowLeft /></Link>
+                                <Link href={backHref} aria-label={t('Back')}><ArrowLeft /></Link>
                             </Button>
                         )}
                         <div>
@@ -51,7 +52,7 @@ export function FlashMessage() {
                 type="button"
                 onClick={() => setHidden(true)}
                 className="absolute right-3 top-3 rounded-sm opacity-60 hover:opacity-100"
-                aria-label="Dismiss"
+                aria-label={t('Dismiss')}
             >
                 <X className="h-4 w-4" />
             </button>

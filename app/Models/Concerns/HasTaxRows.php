@@ -11,7 +11,7 @@ trait HasTaxRows
     public function taxRows(): array
     {
         return collect($this->tax_lines)->filter(fn ($l) => $l['rate'] > 0 && $l['taxable'] > 0)->map(fn ($l) => [
-            'label' => ($this->tax_inclusive ? 'Includes ' : '').$this->tax_name.' '.Tax::percent($l['rate']).' on '.number_format($l['taxable'], 2),
+            'label' => ($this->tax_inclusive ? __('Includes').' ' : '').__(':tax :rate on :amount', ['tax' => $this->tax_name, 'rate' => Tax::percent($l['rate']), 'amount' => number_format($l['taxable'], 2)]),
             'amount' => $l['tax'],
         ])->values()->all();
     }

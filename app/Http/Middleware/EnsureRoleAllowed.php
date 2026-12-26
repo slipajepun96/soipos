@@ -24,6 +24,6 @@ class EnsureRoleAllowed
         if ($request->isMethod('GET') && ! $request->expectsJson()) {
             return redirect()->route('sales.pos');
         }
-        abort(403, 'Cashiers can only use the POS.');
+        abort(403, __('Cashiers can only use the POS.'));
     }
 }

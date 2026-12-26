@@ -6,6 +6,7 @@ import InventoryPage from '@/Components/inventory/InventoryPage';
 import { FormStatusBadge, PublicLink, pickupText } from '@/Components/preorders/PreorderBits';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 export default function SessionsIndex({ sessions = [] }) {
     const open = sessions.filter((s) => s.status === 'open');
@@ -13,11 +14,11 @@ export default function SessionsIndex({ sessions = [] }) {
 
     return (
         <InventoryPage
-            title="Pre-orders"
-            description="Open a pre-order session, share its link, and customers order through the form. Collect and take payment on the POS."
+            title={t('Pre-orders')}
+            description={t('Open a pre-order session, share its link, and customers order through the form. Collect and take payment on the POS.')}
             actions={(
                 <Button asChild>
-                    <Link href={route('preorders.create')}><Plus />New session</Link>
+                    <Link href={route('preorders.create')}><Plus />{t('New session')}</Link>
                 </Button>
             )}
         >
@@ -26,16 +27,16 @@ export default function SessionsIndex({ sessions = [] }) {
                     <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                         <ClipboardList className="h-8 w-8 text-muted-foreground" />
                         <div>
-                            <p className="font-medium">No pre-order sessions yet</p>
-                            <p className="text-sm text-muted-foreground">Set what customers can order and where to pick up, then share the link.</p>
+                            <p className="font-medium">{t('No pre-order sessions yet')}</p>
+                            <p className="text-sm text-muted-foreground">{t('Set what customers can order and where to pick up, then share the link.')}</p>
                         </div>
-                        <Button asChild><Link href={route('preorders.create')}><Plus />New session</Link></Button>
+                        <Button asChild><Link href={route('preorders.create')}><Plus />{t('New session')}</Link></Button>
                     </CardContent>
                 </Card>
             )}
 
-            {open.length > 0 && <SessionGrid title="Open" sessions={open} />}
-            {closed.length > 0 && <SessionGrid title="Closed" sessions={closed} />}
+            {open.length > 0 && <SessionGrid title={t('Open')} sessions={open} />}
+            {closed.length > 0 && <SessionGrid title={t('Closed')} sessions={closed} />}
         </InventoryPage>
     );
 }
@@ -63,7 +64,7 @@ function SessionCard({ session }) {
                             {session.name}
                         </Link>
                         <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                            <CalendarDays className="h-3.5 w-3.5 shrink-0" />Pickup {pickupText(session) || '—'}
+                            <CalendarDays className="h-3.5 w-3.5 shrink-0" />{t('Pickup {{session}}', { session: pickupText(session) || '—' })}
                         </p>
                         {session.pickup_location && (
                             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -76,15 +77,15 @@ function SessionCard({ session }) {
 
                 <div className="grid grid-cols-3 gap-2 rounded-lg border bg-background p-3">
                     <div>
-                        <p className="text-xs text-muted-foreground">Orders</p>
+                        <p className="text-xs text-muted-foreground">{t('Orders')}</p>
                         <p className="font-semibold tabular-nums">{session.orders_count}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-muted-foreground">To collect</p>
+                        <p className="text-xs text-muted-foreground">{t('To collect')}</p>
                         <p className="font-semibold tabular-nums">{session.pending_count}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-muted-foreground">Value</p>
+                        <p className="text-xs text-muted-foreground">{t('Value')}</p>
                         <p className="font-semibold tabular-nums">RM {formatMoney(session.orders_total)}</p>
                     </div>
                 </div>
@@ -92,7 +93,7 @@ function SessionCard({ session }) {
                 {!closed && <PublicLink url={session.public_url} />}
 
                 <Button asChild className="mt-auto" variant={closed ? 'outline' : 'default'}>
-                    <Link href={route('preorders.show', session.id)}><ClipboardList />View orders</Link>
+                    <Link href={route('preorders.show', session.id)}><ClipboardList />{t('View orders')}</Link>
                 </Button>
             </CardContent>
         </Card>

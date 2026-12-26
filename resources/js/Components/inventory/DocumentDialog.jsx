@@ -21,6 +21,7 @@ import {
     TableRow,
 } from '@/Components/ui/table';
 import { DOC_TYPES, formatDate, formatMoney, formatQty } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 /** Eye button that opens a read-only view of a stock document and its lines. */
 export default function DocumentDialog({ doc, trigger }) {
@@ -36,12 +37,12 @@ export default function DocumentDialog({ doc, trigger }) {
         axios
             .get(route('inventory.documents.details', doc.id))
             .then(({ data }) => setLines(data.stocks || []))
-            .catch(() => setError('Failed to load document lines.'))
+            .catch(() => setError(t('Failed to load document lines.')))
             .finally(() => setLoading(false));
     }, [open, doc.id]);
 
     const type = doc.stock_doc_type;
-    const meta = DOC_TYPES[type] || { label: type, party: 'Party' };
+    const meta = DOC_TYPES[type] || { label: type, party: t('Party') };
     const isInvoice = type === 'Sales Invoice';
     const isAdjustment = type === 'Stock Adjustment';
     const hasExpiry = type === 'GRN' || type === 'Opening Stock';
@@ -53,7 +54,7 @@ export default function DocumentDialog({ doc, trigger }) {
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 {trigger || (
-                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="View">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('View')}>
                         <Eye />
                     </Button>
                 )}
@@ -70,31 +71,31 @@ export default function DocumentDialog({ doc, trigger }) {
                 <dl className="grid grid-cols-2 gap-4 rounded-lg border p-4 text-sm md:grid-cols-4">
                     <div>
                         <dt className="text-muted-foreground">{meta.party}</dt>
-                        <dd className="font-medium">{doc.stock_doc_supplier_name || '—'}</dd>
+                        <dd className="font-medium">{doc.stock_doc_supplier_name ? t(doc.stock_doc_supplier_name) : '—'}</dd>
                         {doc.stock_doc_supplier_rob_num && (
                             <dd className="text-xs text-muted-foreground">{doc.stock_doc_supplier_rob_num}</dd>
                         )}
                     </div>
                     {doc.transportation_mode && (
                         <div>
-                            <dt className="text-muted-foreground">Transportation</dt>
+                            <dt className="text-muted-foreground">{t('Transportation')}</dt>
                             <dd className="font-medium">{doc.transportation_mode}</dd>
                         </div>
                     )}
                     <div>
-                        <dt className="text-muted-foreground">{isAdjustment ? 'Net cost change' : 'Total cost'}</dt>
+                        <dt className="text-muted-foreground">{isAdjustment ? t('Net cost change') : t('Total cost')}</dt>
                         <dd className="font-medium tabular-nums">RM {formatMoney(doc.stock_doc_total_cost)}</dd>
                     </div>
                     {isInvoice && (
                         <div>
-                            <dt className="text-muted-foreground">Invoice total</dt>
+                            <dt className="text-muted-foreground">{t('Invoice total')}</dt>
                             <dd className="font-medium tabular-nums">RM {formatMoney(doc.stock_doc_total_sales_price)}</dd>
                         </div>
                     )}
                     {doc.remarks && (
                         <div className="col-span-2 md:col-span-4">
-                            <dt className="text-muted-foreground">Remarks</dt>
-                            <dd>{doc.remarks}</dd>
+                            <dt className="text-muted-foreground">{t('Remarks')}</dt>
+                            <dd>{t(doc.remarks)}</dd>
                         </div>
                     )}
                 </dl>
@@ -104,20 +105,20 @@ export default function DocumentDialog({ doc, trigger }) {
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="w-10">#</TableHead>
-                                <TableHead>Product</TableHead>
-                                {isAdjustment && <TableHead>Change</TableHead>}
-                                <TableHead className="text-right">Qty</TableHead>
-                                <TableHead className="text-right">Unit cost</TableHead>
-                                <TableHead className="text-right">Cost</TableHead>
-                                {isInvoice && <TableHead className="text-right">Price</TableHead>}
-                                {isInvoice && <TableHead className="text-right">Amount</TableHead>}
-                                {hasExpiry && <TableHead>Expiry</TableHead>}
+                                <TableHead>{t('Product')}</TableHead>
+                                {isAdjustment && <TableHead>{t('Change', { context: 'stock' })}</TableHead>}
+                                <TableHead className="text-right">{t('Qty')}</TableHead>
+                                <TableHead className="text-right">{t('Unit cost')}</TableHead>
+                                <TableHead className="text-right">{t('Cost')}</TableHead>
+                                {isInvoice && <TableHead className="text-right">{t('Price')}</TableHead>}
+                                {isInvoice && <TableHead className="text-right">{t('Amount')}</TableHead>}
+                                {hasExpiry && <TableHead>{t('Expiry')}</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {loading && (
                                 <TableRow>
-                                    <TableCell colSpan={colCount} className="py-8 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" aria-label="Loading" /></TableCell>
+                                    <TableCell colSpan={colCount} className="py-8 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" aria-label={t('Loading')} /></TableCell>
                                 </TableRow>
                             )}
                             {!loading && error && (
@@ -131,13 +132,13 @@ export default function DocumentDialog({ doc, trigger }) {
                                     <TableCell>
                                         <div className="font-medium">{line.stock_product_name}</div>
                                         <div className="text-xs text-muted-foreground">
-                                            {line.stock_number_of_measure} {line.stock_product_unit}
+                                            {line.stock_number_of_measure} {t(line.stock_product_unit)}
                                         </div>
                                     </TableCell>
                                     {isAdjustment && (
                                         <TableCell>
                                             <Badge variant={line.stock_entry_type === 'in' ? 'default' : 'outline'}>
-                                                {line.stock_entry_type === 'in' ? 'Increase' : 'Decrease'}
+                                                {line.stock_entry_type === 'in' ? t('Increase') : t('Decrease')}
                                             </Badge>
                                         </TableCell>
                                     )}
@@ -151,14 +152,14 @@ export default function DocumentDialog({ doc, trigger }) {
                             ))}
                             {!loading && !error && lines.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={colCount} className="py-8 text-center text-muted-foreground">No lines.</TableCell>
+                                    <TableCell colSpan={colCount} className="py-8 text-center text-muted-foreground">{t('No lines.')}</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
                         {!loading && lines.length > 0 && (
                             <TableFooter>
                                 <TableRow>
-                                    <TableCell colSpan={isAdjustment ? 5 : 4} className="text-right">Total</TableCell>
+                                    <TableCell colSpan={isAdjustment ? 5 : 4} className="text-right">{t('Total')}</TableCell>
                                     <TableCell className="text-right tabular-nums">{formatMoney(totalCost)}</TableCell>
                                     {isInvoice && <TableCell />}
                                     {isInvoice && <TableCell className="text-right tabular-nums">{formatMoney(totalSales)}</TableCell>}
@@ -173,7 +174,7 @@ export default function DocumentDialog({ doc, trigger }) {
                     <Button variant="outline" asChild>
                         <a href={route('inventory.documents.pdf', doc.id)}>
                             <FileDown />
-                            Download PDF
+                            {t('Download PDF')}
                         </a>
                     </Button>
                 </div>

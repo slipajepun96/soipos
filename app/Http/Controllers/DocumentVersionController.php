@@ -20,6 +20,6 @@ class DocumentVersionController extends Controller
 
         return Pdf::loadView('pdf.invoice', ['sale' => $document, 'shop' => Setting::store(), 'replaced' => $version])
             ->setPaper('a4')
-            ->stream("{$number} revision {$version->version}.pdf");
+            ->stream(__(':number revision :version.pdf', ['number' => $number, 'version' => $version->version]));
     }
 }

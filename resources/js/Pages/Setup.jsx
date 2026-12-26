@@ -13,8 +13,9 @@ import { formatMoney, productLabel } from '@/lib/format';
 import { scrollPageToTop } from '@/lib/navigation';
 import { isRestaurant } from '@/lib/plans';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
-const STEPS = ['Add a category', 'Add a product', 'Practise a sale'];
+const STEPS = [t('Add a category'), t('Add a product'), t('Practise a sale')];
 const SIZE_UNITS = ['Unit', 'Gram', 'KG', 'Milliliter', 'Liter', 'Meter'];
 const NO_CATEGORY = '__none';
 
@@ -32,17 +33,17 @@ export default function Setup({ categories, products, availableStock, paymentMet
 
     return (
         <AuthenticatedLayout>
-            <Head title="Setup" />
+            <Head title={t('Setup')} />
             <div className="mx-auto max-w-5xl space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
                 <div className="flex items-start justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-semibold tracking-tight">Set up {store?.name ?? 'your store'}</h1>
-                        <p className="text-sm text-muted-foreground">Three short steps and you are ready to sell.</p>
+                        <h1 className="text-2xl font-semibold tracking-tight">{store?.name ? t('Set up {{name}}', { name: store.name }) : t('Set up your store')}</h1>
+                        <p className="text-sm text-muted-foreground">{t('Three short steps and you are ready to sell.')}</p>
                     </div>
-                    <Button variant="ghost" asChild><Link href={route('dashboard')}>Do this later</Link></Button>
+                    <Button variant="ghost" asChild><Link href={route('dashboard')}>{t('Do this later')}</Link></Button>
                 </div>
 
-                <ol className="grid grid-cols-3 gap-2" aria-label="Setup steps">
+                <ol className="grid grid-cols-3 gap-2" aria-label={t('Setup steps')}>
                     {STEPS.map((label, i) => (
                         <li key={label}>
                             <button
@@ -59,7 +60,7 @@ export default function Setup({ categories, products, availableStock, paymentMet
                                     (done[i] || step === i) && 'border-primary bg-primary text-primary-foreground',
                                 )}
                                 >
-                                    {done[i] ? <Check className="h-3.5 w-3.5" aria-label="Done" /> : i + 1}
+                                    {done[i] ? <Check className="h-3.5 w-3.5" aria-label={t('Done')} /> : i + 1}
                                 </span>
                                 {label}
                             </button>
@@ -110,14 +111,14 @@ function CategoryStep({ categories, onNext }) {
 
     return (
         <StepLayout
-            title="Group your products"
-            description="A category keeps similar products together, such as Drinks, Snacks or Frozen food."
+            title={t('Group your products')}
+            description={t('A category keeps similar products together, such as Drinks, Snacks or Frozen food.')}
             aside={(
                 <>
-                    <h3 className="text-sm font-medium">On the POS</h3>
-                    <p className="text-sm text-muted-foreground">Categories become buttons above your products. Tap one to see only that group.</p>
+                    <h3 className="text-sm font-medium">{t('On the POS')}</h3>
+                    <p className="text-sm text-muted-foreground">{t('Categories become buttons above your products. Tap one to see only that group.')}</p>
                     <div className="flex flex-wrap gap-2">
-                        {['All', ...categories.map((c) => c.product_categories_name), ...(typed ? [typed] : [])].map((name, i) => (
+                        {[t('All'), ...categories.map((c) => c.product_categories_name), ...(typed ? [typed] : [])].map((name, i) => (
                             <span
                                 key={`${name}-${i}`}
                                 className={cn('max-w-full truncate rounded-full border px-3 py-1 text-sm font-medium', i === 0 ? 'border-primary bg-primary text-primary-foreground' : 'bg-background')}
@@ -126,16 +127,16 @@ function CategoryStep({ categories, onNext }) {
                             </span>
                         ))}
                     </div>
-                    <WhereLater>Later, find this in Inventory → Products → Product Categories.</WhereLater>
+                    <WhereLater>{t('Later, find this in Inventory → Products → Product Categories.')}</WhereLater>
                 </>
             )}
         >
             <form onSubmit={submit}>
-                <FormField label="Category name" htmlFor="name" required error={form.errors.name}>
+                <FormField label={t('Category name')} htmlFor="name" required error={form.errors.name}>
                     <div className="flex gap-2">
-                        <Input id="name" autoFocus maxLength={255} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} placeholder="Drinks" />
+                        <Input id="name" autoFocus maxLength={255} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} placeholder={t('Drinks')} />
                         <Button type="submit" variant={categories.length ? 'outline' : 'default'} disabled={form.processing || !typed}>
-                            {form.processing ? <Loader2 className="animate-spin" /> : <Plus />}Add
+                            {form.processing ? <Loader2 className="animate-spin" /> : <Plus />}{t('Add')}
                         </Button>
                     </div>
                 </FormField>
@@ -149,7 +150,7 @@ function CategoryStep({ categories, onNext }) {
 
             <div className="flex justify-end">
                 <Button variant={categories.length ? 'default' : 'ghost'} onClick={onNext}>
-                    {categories.length ? 'Next: add a product' : 'Skip, I don’t need categories'}<ArrowRight />
+                    {categories.length ? t('Next: add a product') : t('Skip, I don’t need categories')}<ArrowRight />
                 </Button>
             </div>
         </StepLayout>
@@ -188,36 +189,36 @@ function ProductStep({ categories, products, onBack, onNext }) {
 
     return (
         <StepLayout
-            title="Add something you sell"
-            description="Start with one product. You can add the rest now or later."
+            title={t('Add something you sell')}
+            description={t('Start with one product. You can add the rest now or later.')}
             aside={(
                 <>
-                    <h3 className="text-sm font-medium">On the POS</h3>
+                    <h3 className="text-sm font-medium">{t('On the POS')}</h3>
                     <div className="pointer-events-none max-w-[200px]" inert="">
                         <ProductTile
-                            product={{ ...data, product_name: data.product_name.trim() || 'Product name' }}
+                            product={{ ...data, product_name: data.product_name.trim() || t('Product name') }}
                             stock={data.track_stock ? Number(data.opening_stock || 0) : Infinity}
                             inCart={0}
                             onAdd={() => {}}
                         />
                     </div>
                     {data.track_stock && !(Number(data.opening_stock) > 0) && (
-                        <p className="text-sm text-muted-foreground">With no stock on hand, the POS shows “Out of stock” and you cannot sell it yet.</p>
+                        <p className="text-sm text-muted-foreground">{t('With no stock on hand, the POS shows “Out of stock” and you cannot sell it yet.')}</p>
                     )}
-                    <WhereLater>Later, use Inventory → Products to add photos, barcodes and sets (Bakul). Use Inventory → Stock In when new stock arrives.</WhereLater>
+                    <WhereLater>{t('Later, use Inventory → Products to add photos, barcodes and sets (Bakul). Use Inventory → Stock In when new stock arrives.')}</WhereLater>
                 </>
             )}
         >
             <form onSubmit={submit} className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField label="Product name" htmlFor="product_name" required error={errors.product_name}>
-                        <Input id="product_name" autoFocus required maxLength={255} value={data.product_name} onChange={(e) => setData('product_name', e.target.value)} placeholder="Iced coffee" />
+                    <FormField label={t('Product name')} htmlFor="product_name" required error={errors.product_name}>
+                        <Input id="product_name" autoFocus required maxLength={255} value={data.product_name} onChange={(e) => setData('product_name', e.target.value)} placeholder={t('Iced coffee')} />
                     </FormField>
-                    <FormField label="Category" htmlFor="product_category_id" error={errors.product_category_id}>
+                    <FormField label={t('Category')} htmlFor="product_category_id" error={errors.product_category_id}>
                         <Select value={data.product_category_id || NO_CATEGORY} onValueChange={(v) => setData('product_category_id', v === NO_CATEGORY ? '' : v)}>
                             <SelectTrigger id="product_category_id"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                                <SelectItem value={NO_CATEGORY}>No category</SelectItem>
+                                <SelectItem value={NO_CATEGORY}>{t('No category')}</SelectItem>
                                 {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.product_categories_name}</SelectItem>)}
                             </SelectContent>
                         </Select>
@@ -227,22 +228,22 @@ function ProductStep({ categories, products, onBack, onNext }) {
                 <SoldByField data={data} setData={setData} />
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField label={weighed ? 'Selling price per kg (RM)' : 'Selling price (RM)'} htmlFor="product_price" required error={errors.product_price}>
+                    <FormField label={weighed ? t('Selling price per kg (RM)') : t('Selling price (RM)')} htmlFor="product_price" required error={errors.product_price}>
                         {number('product_price', { required: true, placeholder: '0.00' })}
                     </FormField>
                     {!weighed && (
                         <FormField
-                            label="Size of one unit"
+                            label={t('Size of one unit')}
                             htmlFor="product_num_of_measure"
                             required
                             error={errors.product_num_of_measure || errors.product_unit}
-                            hint="For example 500 Milliliter. Keep 1 Unit if size does not matter."
+                            hint={t('For example 500 Milliliter. Keep 1 Unit if size does not matter.')}
                         >
                             <div className="grid grid-cols-2 gap-2">
                                 {number('product_num_of_measure', { required: true, step: 'any' })}
                                 <Select value={data.product_unit} onValueChange={(v) => setData('product_unit', v)}>
-                                    <SelectTrigger className="mt-0" aria-label="Size unit"><SelectValue /></SelectTrigger>
-                                    <SelectContent>{SIZE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
+                                    <SelectTrigger className="mt-0" aria-label={t('Size unit')}><SelectValue /></SelectTrigger>
+                                    <SelectContent>{SIZE_UNITS.map((u) => <SelectItem key={u} value={u}>{t(u)}</SelectItem>)}</SelectContent>
                                 </Select>
                             </div>
                         </FormField>
@@ -258,19 +259,19 @@ function ProductStep({ categories, products, onBack, onNext }) {
                             className="mt-0.5 rounded border-input text-primary focus:ring-ring"
                         />
                         <span>
-                            <span className="block font-medium">Keep count of stock</span>
-                            <span className="text-muted-foreground">Each sale takes stock out. Turn this off for items that never run out, such as made-to-order food.</span>
+                            <span className="block font-medium">{t('Keep count of stock')}</span>
+                            <span className="text-muted-foreground">{t('Each sale takes stock out. Turn this off for items that never run out, such as made-to-order food.')}</span>
                         </span>
                     </label>
                     {data.track_stock && (
                         <div className="grid items-start gap-4 sm:grid-cols-3">
-                            <FormField label={`Stock on hand (${unit})`} htmlFor="opening_stock" error={errors.opening_stock} hint="What you have today.">
+                            <FormField label={t('Stock on hand ({{unit}})', { unit })} htmlFor="opening_stock" error={errors.opening_stock} hint={t('What you have today.')}>
                                 {number('opening_stock', { step: weighed ? '0.001' : '1', placeholder: '0' })}
                             </FormField>
-                            <FormField label={weighed ? 'Cost per kg (RM)' : 'Cost per unit (RM)'} htmlFor="unit_cost" error={errors.unit_cost} hint="What you paid. Used for stock value.">
+                            <FormField label={weighed ? t('Cost per kg (RM)') : t('Cost per unit (RM)')} htmlFor="unit_cost" error={errors.unit_cost} hint={t('What you paid. Used for stock value.')}>
                                 {number('unit_cost', { placeholder: '0.00' })}
                             </FormField>
-                            <FormField label={`Low stock limit (${unit})`} htmlFor="product_low_stock_limit" required error={errors.product_low_stock_limit} hint="Warns you at this level.">
+                            <FormField label={t('Low stock limit ({{unit}})', { unit })} htmlFor="product_low_stock_limit" required error={errors.product_low_stock_limit} hint={t('Warns you at this level.')}>
                                 {number('product_low_stock_limit', { required: true, step: weighed ? '0.001' : '1' })}
                             </FormField>
                         </div>
@@ -279,13 +280,13 @@ function ProductStep({ categories, products, onBack, onNext }) {
 
                 <Button type="submit" variant={products.length ? 'outline' : 'default'} disabled={form.processing}>
                     {form.processing ? <Loader2 className="animate-spin" /> : <Plus />}
-                    {products.length ? 'Add another product' : 'Add product'}
+                    {products.length ? t('Add another product') : t('Add product')}
                 </Button>
             </form>
 
             {products.length > 0 && (
                 <div className="space-y-2">
-                    <h3 className="text-sm font-medium">Recently added</h3>
+                    <h3 className="text-sm font-medium">{t('Recently added')}</h3>
                     <ul className="divide-y rounded-md border text-sm">
                         {products.map((p) => (
                             <li key={p.id} className="flex justify-between gap-3 px-3 py-2">
@@ -298,9 +299,9 @@ function ProductStep({ categories, products, onBack, onNext }) {
             )}
 
             <div className="flex justify-between">
-                <Button variant="ghost" onClick={onBack}><ArrowLeft />Back</Button>
+                <Button variant="ghost" onClick={onBack}><ArrowLeft />{t('Back')}</Button>
                 <Button variant={products.length ? 'default' : 'ghost'} onClick={onNext}>
-                    {products.length ? 'Next: practise a sale' : 'Skip to the POS lesson'}<ArrowRight />
+                    {products.length ? t('Next: practise a sale') : t('Skip to the POS lesson')}<ArrowRight />
                 </Button>
             </div>
         </StepLayout>

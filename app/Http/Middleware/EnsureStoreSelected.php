@@ -25,7 +25,7 @@ class EnsureStoreSelected
         // Signed in but no store yet (or it was closed meanwhile): pick one.
         if ($user?->is_active) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Select your store first.'], 409)
+                ? response()->json(['message' => __('Select your store first.')], 409)
                 : redirect()->route('store.choose');
         }
 
@@ -34,8 +34,8 @@ class EnsureStoreSelected
         $request->session()->regenerateToken();
 
         $message = $user && ! $user->is_active
-            ? 'Your account is disabled. Contact your administrator.'
-            : 'Please log in.';
+            ? __('Your account is disabled. Contact your administrator.')
+            : __('Please log in.');
 
         return $request->expectsJson()
             ? response()->json(['message' => $message], 401)

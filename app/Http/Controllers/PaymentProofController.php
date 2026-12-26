@@ -21,17 +21,17 @@ class PaymentProofController extends Controller
     {
         abort_unless($payment->sale_id === $sale->id, 404);
         if ($sale->status === 'voided') {
-            throw ValidationException::withMessages(['proof' => 'This sale has been voided.']);
+            throw ValidationException::withMessages(['proof' => __('This sale has been voided.')]);
         }
 
         $request->validate(
             ['proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']],
             [
-                'proof.required' => 'Take or choose a photo of the payment.',
-                'proof.image' => 'The payment proof must be a picture.',
-                'proof.mimes' => 'The payment proof must be a JPG, PNG or WEBP picture.',
-                'proof.max' => 'The payment proof photo must be 8 MB or smaller.',
-                'proof.uploaded' => 'The photo could not be uploaded. It may be too large.',
+                'proof.required' => __('Take or choose a photo of the payment.'),
+                'proof.image' => __('The payment proof must be a picture.'),
+                'proof.mimes' => __('The payment proof must be a JPG, PNG or WEBP picture.'),
+                'proof.max' => __('The payment proof photo must be 8 MB or smaller.'),
+                'proof.uploaded' => __('The photo could not be uploaded. It may be too large.'),
             ],
         );
 
@@ -42,7 +42,7 @@ class PaymentProofController extends Controller
             SalePayment::PROOF_DISK,
         );
         if (! $path) {
-            throw ValidationException::withMessages(['proof' => 'The photo could not be saved on the server.']);
+            throw ValidationException::withMessages(['proof' => __('The photo could not be saved on the server.')]);
         }
 
         $payment->deleteProofFile(); // replacing an earlier photo
@@ -56,7 +56,7 @@ class PaymentProofController extends Controller
         abort_unless($payment->sale_id === $sale->id && $payment->proof_path, 404);
 
         $disk = Storage::disk(SalePayment::PROOF_DISK);
-        abort_unless($disk->exists($payment->proof_path), 404, 'The payment proof photo is missing.');
+        abort_unless($disk->exists($payment->proof_path), 404, __('The payment proof photo is missing.'));
 
         return response()->file($disk->path($payment->proof_path), [
             'Cache-Control' => 'private, max-age=86400',

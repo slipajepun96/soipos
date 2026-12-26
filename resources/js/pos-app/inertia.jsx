@@ -1,13 +1,14 @@
 import { forwardRef, useState } from 'react';
 import { toast } from 'sonner';
 import { leavePage } from '@/lib/loading';
-import { SERVER } from './routes';
+import { LOGIN_PAGE } from './addresses';
 import { chooseStore, logIn } from './signIn';
 import { get, signOut, sync, usePosStore } from './store';
+import { t } from '@/lib/i18n';
 
 /**
  * Stands in for @inertiajs/react in the app's own POS, for the screens it shares with the website
- * (see vite.app.config.js). Page data comes from the phone; links open the website.
+ * (see vite.app.config.js). Page data comes from the phone; links open the app's other screens (pages.jsx).
  */
 export const Head = () => null;
 
@@ -30,11 +31,11 @@ async function logOut() {
     await sync();
     if (!get().online) {
         stop();
-        toast.error('You need a connection to log out', { description: 'To stop others from selling, lock the POS instead.' });
+        toast.error(t('You need a connection to log out'), { description: t('To stop others from selling, lock the POS instead.') });
         return;
     }
     await signOut();
-    window.location.href = `${SERVER}/#app-logout`;
+    window.location.replace(LOGIN_PAGE);
 }
 
 export const Link = forwardRef(({ href, method, as, preserveScroll, preserveState, onClick, ...props }, ref) => (method

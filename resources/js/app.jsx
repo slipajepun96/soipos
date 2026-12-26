@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { ConfirmDialogHost } from '@/Components/ui/confirm-dialog';
 import { Toaster } from '@/Components/ui/sonner';
 import AppFrame from '@/Layouts/AppFrame';
+import { followLanguage } from '@/lib/language';
 import { showPageLoading } from '@/lib/loading';
 import { connectAppPos, setupNativeApp } from '@/lib/native';
 import { registerNotifications } from '@/lib/notifications';
@@ -37,6 +38,7 @@ createInertiaApp({
         const root = createRoot(el);
 
         registerNotifications(props.initialPage);
+        followLanguage(router);
         connectAppPos(props.initialPage);
 
         root.render(

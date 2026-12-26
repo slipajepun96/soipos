@@ -38,7 +38,7 @@ class Barcode
     public static function code128(string $text, float $barMm = 0.25, float $heightMm = 10): array
     {
         if (! preg_match('/^[\x20-\x7E]+$/', $text)) {
-            throw new InvalidArgumentException('Only plain letters, digits and symbols can be put in a barcode.');
+            throw new InvalidArgumentException(__('Only plain letters, digits and symbols can be put in a barcode.'));
         }
         $values = array_map(fn ($c) => ord($c) - 32, str_split($text));
         $check = self::START_B;

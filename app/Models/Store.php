@@ -14,12 +14,28 @@ class Store extends Model
 {
     use HasUuids;
 
-    protected $fillable = ['company_id', 'name', 'code', 'short_code', 'is_active'];
+    protected $fillable = ['company_id', 'name', 'code', 'short_code', 'is_active', 'qr_ordering', 'qr_ordering_paid_until'];
 
     /** Allowed short code: 2-6 capital letters / digits, starting with a letter. */
     public const SHORT_CODE_PATTERN = '/^[A-Z][A-Z0-9]{1,5}$/';
 
-    protected $casts = ['is_active' => 'boolean'];
+    protected $casts = ['is_active' => 'boolean', 'qr_ordering' => 'boolean', 'qr_ordering_free' => 'boolean', 'qr_ordering_paid_until' => 'date'];
+
+    protected static function booted(): void
+    {
+        // A closed store is not charged, and opens again without the add-on.
+        static::updating(function (self $store) {
+            if ($store->isDirty('is_active') && ! $store->is_active && ! $store->qr_ordering_free) {
+                $store->qr_ordering = false;
+            }
+        });
+    }
+
+    /** Customers can order by scanning the QR code on their table: an add-on of the Business plan. */
+    public function hasQrOrdering(): bool
+    {
+        return $this->qr_ordering && ($this->qr_ordering_free || (bool) $this->company?->isBusiness());
+    }
 
     public function company(): BelongsTo
     {

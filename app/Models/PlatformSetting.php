@@ -14,6 +14,7 @@ class PlatformSetting
     public const DEFAULTS = [
         'base_price' => '0',            // Business plan, per month (Essential is free)
         'extra_store_price' => '0',     // Business plan, per month for each open store after the first; 0 = one flat price
+        'qr_ordering_price' => '10',    // add-on, per month for each store that has it
         'essential_product_limit' => '30', // active products an Essential company may have
         'business_store_limit' => '3',       // open stores a Business company may have
         'trial_days' => '7',

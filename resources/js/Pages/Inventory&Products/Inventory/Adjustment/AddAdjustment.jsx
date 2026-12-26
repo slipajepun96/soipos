@@ -6,6 +6,7 @@ import DatePicker from '@/Components/inventory/DatePicker';
 import DocumentForm from '@/Components/inventory/DocumentForm';
 import FormField from '@/Components/inventory/FormField';
 import LineItemsEditor, { emptyLine, linesPayload } from '@/Components/inventory/LineItemsEditor';
+import { t } from '@/lib/i18n';
 
 export default function AddAdjustment({ products = [], availableStock = {} }) {
     const [lines, setLines] = useState([emptyLine()]);
@@ -23,26 +24,26 @@ export default function AddAdjustment({ products = [], availableStock = {} }) {
 
     return (
         <DocumentForm
-            title="Stock Count Adjustment"
-            description="Enter what you physically counted. The difference from the system balance is posted as an increase or decrease at average cost."
+            title={t('Stock Count Adjustment')}
+            description={t('Enter what you physically counted. The difference from the system balance is posted as an increase or decrease at average cost.')}
             backHref={route('inventory.adjustment.index')}
             onSubmit={submit}
             processing={form.processing}
             canSubmit={hasChange}
-            submitLabel="Post adjustment"
-            itemsDescription="Products whose count matches the system are skipped."
+            submitLabel={t('Post adjustment')}
+            itemsDescription={t('Products whose count matches the system are skipped.')}
             details={(
                 <>
-                    <FormField label="Count date" htmlFor="document_date" required error={form.errors.document_date}>
+                    <FormField label={t('Count date')} htmlFor="document_date" required error={form.errors.document_date}>
                         <DatePicker id="document_date" value={form.data.document_date} onChange={(v) => form.setData('document_date', v)} />
                     </FormField>
-                    <FormField label="Reason" htmlFor="remarks" required error={form.errors.remarks}>
+                    <FormField label={t('Reason')} htmlFor="remarks" required error={form.errors.remarks}>
                         <Textarea
                             id="remarks"
                             rows={1}
                             value={form.data.remarks}
                             onChange={(e) => form.setData('remarks', e.target.value)}
-                            placeholder="e.g. Month-end stock take"
+                            placeholder={t('e.g. Month-end stock take')}
                         />
                     </FormField>
                 </>

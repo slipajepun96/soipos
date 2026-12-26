@@ -10,15 +10,21 @@ use App\Http\Middleware\EnsureRoleAllowed;
 use App\Http\Middleware\EnsureStoreSelected;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\ResolveStore;
+use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\StartSession;
 use App\Support\ErrorDescriber;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as BasePreventRequestForgery;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession as BaseStartSession;
 use Illuminate\Validation\ValidationException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -33,11 +39,22 @@ return Application::configure(basePath: dirname(__DIR__))
         // Trust its X-Forwarded-* headers so Laravel knows the visitor's real scheme (https), host and IP.
         $middleware->trustProxies(at: ['127.0.0.1', '::1']);
 
-        $middleware->web(append: [
+        $middleware->web(replace: [
+            BaseStartSession::class => StartSession::class,
+            BasePreventRequestForgery::class => PreventRequestForgery::class,
+        ], append: [
+            SetLocale::class,
             ResolveStore::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        $middleware->api(prepend: [SetLocale::class]);
+        // Before anything that can answer with a message.
+        $middleware->prependToPriorityList(
+            before: AuthenticatesRequests::class,
+            prepend: SetLocale::class,
+        );
 
         // The store must be known before route model binding looks records up.
         $middleware->prependToPriorityList(

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +13,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
@@ -55,6 +56,12 @@ class User extends Authenticatable
         'remember_token',
         'access_code',
     ];
+
+    /** Emails to this person are in the language they chose. */
+    public function preferredLocale(): ?string
+    {
+        return $this->locale;
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -100,8 +107,9 @@ class User extends Authenticatable
             }
             $user->access_code ??= static::newAccessCode();
         });
-        // A new password also signs the POS out on every phone.
-        static::updated(fn (User $user) => $user->wasChanged('password') && PosDevice::where('user_id', $user->getKey())->delete());
+        // A new password also signs the app out on every phone, except the one it was changed on.
+        static::updated(fn (User $user) => $user->wasChanged('password') && PosDevice::where('user_id', $user->getKey())
+            ->when(request()->attributes->get('app_device'), fn ($q, $device) => $q->whereKeyNot($device->getKey()))->delete());
     }
 
     /**

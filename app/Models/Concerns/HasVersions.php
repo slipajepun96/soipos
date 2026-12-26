@@ -27,7 +27,7 @@ trait HasVersions
     public function startNewVersion(int $seen, ?string $reason): void
     {
         if ($seen !== $this->version) {
-            throw ValidationException::withMessages(['version' => 'Someone else changed this document meanwhile. Reload the page to see the latest version.']);
+            throw ValidationException::withMessages(['version' => __('Someone else changed this document meanwhile. Reload the page to see the latest version.')]);
         }
         $this->versions()->create([
             'document_type' => $this instanceof Quotation ? 'quotation' : 'sale',

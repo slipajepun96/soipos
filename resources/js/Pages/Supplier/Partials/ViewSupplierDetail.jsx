@@ -17,6 +17,7 @@ import {
 // import 'leaflet-defaulticon-compatibility';
 // import 'leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility.css';
 import { useForm } from '@inertiajs/react';
+import { t } from '@/lib/i18n';
 // import { Input } from '@/Components/ui/input';
 // import { Label } from '@/Components/ui/label';
 
@@ -71,12 +72,12 @@ export default function ViewSupplierDetail({ supplier }) {
         <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
             <DialogTrigger asChild>
                 <PrimaryButton variant="outline" className=''>
-                    View
+                    {t('View')}
                 </PrimaryButton>
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>View Supplier Detail</DialogTitle>
+                    <DialogTitle>{t('View Supplier Detail')}</DialogTitle>
                     {/* <DialogDescription>
                         Anyone who has this link will be able to view this.
                     </DialogDescription> */}
@@ -88,7 +89,7 @@ export default function ViewSupplierDetail({ supplier }) {
                                 htmlFor="supplier_name"
                                 value={
                                     <>
-                                        Supplier Name
+                                        {t('Supplier Name')}
                                     </>
                                 }
                             />
@@ -100,7 +101,7 @@ export default function ViewSupplierDetail({ supplier }) {
                                     htmlFor="supplier_rob_num"
                                     value={
                                         <>
-                                            ROB / ROC Number
+                                            {t('ROB / ROC Number')}
                                         </>
                                     }
                                 />
@@ -109,7 +110,7 @@ export default function ViewSupplierDetail({ supplier }) {
                             <div>
                                 <InputLabel
                                     htmlFor="supplier_tax_identification_num"
-                                    value="LHDN Tax Identification Number (TIN)"
+                                    value={t('LHDN Tax Identification Number (TIN)')}
                                 />
                                 <span className="font-bold">{data.supplier_tax_identification_num || "-"}</span>
                             </div>
@@ -120,7 +121,7 @@ export default function ViewSupplierDetail({ supplier }) {
                                     htmlFor="supplier_phone_num"
                                     value={
                                     <>
-                                        Phone Number
+                                        {t('Phone Number')}
                                     </>
                                 }
                                 />
@@ -131,7 +132,7 @@ export default function ViewSupplierDetail({ supplier }) {
                                     htmlFor="supplier_email"
                                     value={
                                     <>
-                                        Email Address
+                                        {t('Email Address')}
                                     </>
                                 }
                                 />
@@ -143,7 +144,7 @@ export default function ViewSupplierDetail({ supplier }) {
                                 htmlFor="supplier_address"
                                 value={
                                     <>
-                                        Address
+                                        {t('Address')}
                                     </>
                                 }
                             />
@@ -153,7 +154,7 @@ export default function ViewSupplierDetail({ supplier }) {
                             <div>
                                 <InputLabel
                                     htmlFor="supplier_contact_person"
-                                    value="Supplier Contact Person"
+                                    value={t('Supplier Contact Person')}
                                 />
                             <span className="font-bold">{data.supplier_contact_person || "-"}</span>
                             </div>
@@ -161,7 +162,7 @@ export default function ViewSupplierDetail({ supplier }) {
                         <div>
                             <InputLabel
                                 htmlFor="supplier_remark"
-                                value="Remarks (if any)"
+                                value={t('Remarks (if any)')}
                             />
                         <span className="font-bold">{data.supplier_remark || "-"}</span>
                         </div>

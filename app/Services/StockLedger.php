@@ -100,7 +100,7 @@ class StockLedger
             $items = $bundle->bundleItems()->with('component')->get();
             if ($items->isEmpty() || $items->contains(fn ($i) => ! $i->component)) {
                 throw ValidationException::withMessages([
-                    'items' => "{$bundle->product_name} has no items set up, or one of its items no longer exists.",
+                    'items' => __(':product has no items set up, or one of its items no longer exists.', ['product' => $bundle->product_name]),
                 ]);
             }
 
@@ -152,9 +152,9 @@ class StockLedger
 
             if (! $allowShort && $requested - $available > 0.00005) {
                 throw ValidationException::withMessages([
-                    'items' => "{$product->product_name} has only ".($product->isWeighed()
+                    'items' => __(':product has only :quantity left in stock.', ['product' => $product->product_name, 'quantity' => $product->isWeighed()
                         ? rtrim(rtrim(number_format(max(0, $available), 3, '.', ''), '0'), '.').' kg'
-                        : (int) $available).' left in stock.',
+                        : (int) $available]),
                 ]);
             }
 
@@ -261,7 +261,7 @@ class StockLedger
             if ($after < -0.00005 && $removedIn > $removedOut) {
                 $name = $productLines->first()->stock_product_name;
                 throw ValidationException::withMessages([
-                    'delete' => "Cannot delete {$doc->stock_doc_num}: {$name} would drop below zero because that stock has already been issued.",
+                    'delete' => __('Cannot delete :number: :name would drop below zero because that stock has already been issued.', ['number' => $doc->stock_doc_num, 'name' => $name]),
                 ]);
             }
         }

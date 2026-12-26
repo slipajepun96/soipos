@@ -54,6 +54,7 @@ class RestaurantTest extends TestCase
     {
         $this->pos()->post(route('onboarding.store'), ['business_type' => 'restaurant', 'tables' => $tables])->assertRedirect(route('setup.show'));
         $this->company->forceFill(['setup_completed_at' => now()])->save();
+        app(BillingService::class)->setQrOrdering($this->company->fresh(), $this->store, true); // free during the trial
 
         return DiningTable::withoutGlobalScope('store')->where('store_id', $this->store->id)->where('name', '1')->first();
     }

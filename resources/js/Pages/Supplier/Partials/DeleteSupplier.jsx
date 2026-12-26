@@ -14,6 +14,7 @@ import {
 } from '@/Components/ui/dialog';
 
 import { useForm } from '@inertiajs/react';
+import { t } from '@/lib/i18n';
 
 
 export default function DeleteSupplier({ supplier }) {
@@ -95,12 +96,12 @@ export default function DeleteSupplier({ supplier }) {
         <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
             <DialogTrigger asChild>
                 <PrimaryButton variant="outline" className=''>
-                    Delete
+                    {t('Delete')}
                 </PrimaryButton>
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Delete Supplier ?</DialogTitle>
+                    <DialogTitle>{t('Delete Supplier ?')}</DialogTitle>
                 </DialogHeader>
                 <div className="items-center space-y-2">
                     <div className="grid flex-1 gap-2">
@@ -109,23 +110,23 @@ export default function DeleteSupplier({ supplier }) {
                                 htmlFor="supplier_name"
                                 value={
                                     <>
-                                        Supplier Name
+                                        {t('Supplier Name')}
                                     </>
                                 }
                             />
                             {data.supplier_name}
                         </div>
-                        <div className='text-base p-3 border-2 border-destructive text-destructive rounded-xl'>Delete the supplier only if there is no other data associated with it. Otherwise, select Deactivate.</div>
+                        <div className='text-base p-3 border-2 border-destructive text-destructive rounded-xl'>{t('Delete the supplier only if there is no other data associated with it. Otherwise, select Deactivate.')}</div>
                     </div>
                     <div className='flex gap-2'>
                         <form onSubmit={handleDeactivate} className='flex gap-2'>
                             <PrimaryButton disabled={processing} className=''>
-                                Deactivate
+                                {t('Deactivate')}
                             </PrimaryButton>
                         </form>
                         <form onSubmit={handleDelete} className='flex gap-2'>
                             <PrimaryButton disabled={processing} className='bg-destructive hover:bg-destructive/90'>
-                                Delete
+                                {t('Delete')}
                             </PrimaryButton>
                         </form>
                     </div>

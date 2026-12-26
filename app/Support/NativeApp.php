@@ -13,6 +13,6 @@ class NativeApp
 {
     public static function is(Request $request): bool
     {
-        return str_contains((string) $request->userAgent(), 'SoiPOSApp');
+        return AppPages::token($request) !== null || str_contains((string) $request->userAgent(), 'SoiPOSApp');
     }
 }

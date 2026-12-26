@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 /**
- * Sign-in of the POS inside the phone app: one user working in one store. Only a hash of the
+ * Sign-in of the phone app: one user working in one store (none when all are closed). Only a hash of the
  * token is kept. It ends at logout, after a password change, or when unused for 90 days.
  */
 class PosDevice extends Model
@@ -21,7 +21,7 @@ class PosDevice extends Model
     protected $casts = ['last_used_at' => 'datetime'];
 
     /** @return string the token; it cannot be read again later */
-    public static function issue(User $user, string $storeId): string
+    public static function issue(User $user, ?string $storeId): string
     {
         self::where('last_used_at', '<', now()->subDays(self::UNUSED_DAYS))->delete();
         $token = Str::random(64);

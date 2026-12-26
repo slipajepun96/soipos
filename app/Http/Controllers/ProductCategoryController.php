@@ -36,7 +36,7 @@ class ProductCategoryController extends Controller
 
             $product_category = new ProductCategory($validatedData);
             $product_category->save();
-            return redirect()->back()->with('success', 'Product Category added successfully.');
+            return redirect()->back()->with('success', __('Product Category added successfully.'));
         } catch (\Throwable $e) {
             return $this->failed($e, 'save the product category');
         }
@@ -60,20 +60,20 @@ class ProductCategoryController extends Controller
 
             if (in_array($validatedData['product_categories_sub_level'], ['2', '3']) && empty($validatedData['product_categories_parent_uuid'])) {
                 return redirect()->back()->withErrors([
-                    'product_categories_parent_uuid' => 'Parent category is required for sub-level categories.',
+                    'product_categories_parent_uuid' => __('Parent category is required for sub-level categories.'),
                 ]);
             }
 
             if (!empty($validatedData['product_categories_parent_uuid']) && $validatedData['product_categories_parent_uuid'] === $productCategory->id) {
                 return redirect()->back()->withErrors([
-                    'product_categories_parent_uuid' => 'A category cannot be its own parent.',
+                    'product_categories_parent_uuid' => __('A category cannot be its own parent.'),
                 ]);
             }
 
             $productCategory->update($validatedData);
 
             return redirect()->back()->with([
-                'message' => 'Product Category updated successfully',
+                'message' => __('Product Category updated successfully'),
                 'type' => 'success',
             ]);
         } catch (\Throwable $e) {
@@ -92,7 +92,7 @@ class ProductCategoryController extends Controller
             });
 
             return redirect()->back()->with([
-                'message' => 'Deleted Successfully',
+                'message' => __('Deleted Successfully'),
                 'type' => 'success',
             ]);
         } catch (\Throwable $e) {

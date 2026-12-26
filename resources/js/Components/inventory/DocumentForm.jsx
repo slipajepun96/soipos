@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/card';
 import InventoryPage from './InventoryPage';
+import { t } from '@/lib/i18n';
 
 /**
  * Layout for every "create document" page: details card, items card and a
@@ -14,7 +15,7 @@ export default function DocumentForm({
     onSubmit,
     processing,
     canSubmit = true,
-    submitLabel = 'Save',
+    submitLabel = t('Save'),
     details,
     itemsDescription,
     items,
@@ -25,7 +26,7 @@ export default function DocumentForm({
             <form onSubmit={onSubmit} className="space-y-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle>Details</CardTitle>
+                        <CardTitle>{t('Details')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="grid gap-4 md:grid-cols-2">{details}</div>
@@ -34,7 +35,7 @@ export default function DocumentForm({
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Items</CardTitle>
+                        <CardTitle>{t('Items')}</CardTitle>
                         {itemsDescription && <CardDescription>{itemsDescription}</CardDescription>}
                     </CardHeader>
                     <CardContent>{items}</CardContent>
@@ -44,10 +45,10 @@ export default function DocumentForm({
 
                 <div className="flex justify-end gap-2">
                     <Button type="button" variant="outline" asChild>
-                        <Link href={backHref}>Cancel</Link>
+                        <Link href={backHref}>{t('Cancel')}</Link>
                     </Button>
                     <Button type="submit" disabled={processing || !canSubmit}>
-                        {processing ? 'Saving…' : submitLabel}
+                        {processing ? t('Saving…') : submitLabel}
                     </Button>
                 </div>
             </form>

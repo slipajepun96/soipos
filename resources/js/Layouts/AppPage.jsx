@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { IonContent, IonHeader } from '@ionic/react';
 import { RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const touchScreen = window.matchMedia('(pointer: coarse)').matches;
 const ENOUGH = 90; // px to pull before letting go refreshes
@@ -69,7 +70,7 @@ function ScrollingPage({ top, children }) {
             {(pull > 0 || refreshing) && (
                 <div
                     role={refreshing ? 'status' : undefined}
-                    aria-label={refreshing ? 'Refreshing' : undefined}
+                    aria-label={refreshing ? t('Refreshing') : undefined}
                     className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center print:hidden"
                     style={{ opacity: refreshing ? 1 : pull / ENOUGH }}
                 >

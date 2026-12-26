@@ -19,6 +19,7 @@ import {
     SelectValue,
 } from "@/Components/ui/select";
 import { useForm } from '@inertiajs/react';
+import { t } from '@/lib/i18n';
 
 export default function EditProductCategories({ product_category, product_categories }) {
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -115,11 +116,11 @@ export default function EditProductCategories({ product_category, product_catego
     return (
         <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
             <DialogTrigger asChild>
-                <PrimaryButton variant="outline">Edit</PrimaryButton>
+                <PrimaryButton variant="outline">{t('Edit')}</PrimaryButton>
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Edit Product Category</DialogTitle>
+                    <DialogTitle>{t('Edit Product Category')}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={submit}>
                     <div className="items-center space-y-2">
@@ -129,7 +130,7 @@ export default function EditProductCategories({ product_category, product_catego
                                     htmlFor="product_categories_name"
                                     value={
                                         <>
-                                            Name of Product Category <span className="text-destructive">*</span>
+                                            {t('Name of Product Category')} <span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
@@ -149,18 +150,18 @@ export default function EditProductCategories({ product_category, product_catego
                                     htmlFor="product_categories_sub_level"
                                     value={
                                         <>
-                                            Level Of Category <span className="text-destructive">*</span>
+                                            {t('Level Of Category')} <span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
                                 <Select value={data.product_categories_sub_level} onValueChange={handleLevelChange}>
                                     <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Select Level Of Category" />
+                                        <SelectValue placeholder={t('Select Level Of Category')} />
                                     </SelectTrigger>
                                     <SelectContent id="product_categories_sub_level" name="product_categories_sub_level">
-                                        <SelectItem value="1">Main Level</SelectItem>
-                                        <SelectItem value="2">Sub Level</SelectItem>
-                                        <SelectItem value="3">Low Level</SelectItem>
+                                        <SelectItem value="1">{t('Main Level')}</SelectItem>
+                                        <SelectItem value="2">{t('Sub Level')}</SelectItem>
+                                        <SelectItem value="3">{t('Low Level')}</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <InputError message={errors.product_categories_sub_level} className="mt-2" />
@@ -170,7 +171,7 @@ export default function EditProductCategories({ product_category, product_catego
                                     htmlFor="product_categories_parent_uuid"
                                     value={
                                         <>
-                                            Parent of Product Category <span className="text-destructive">*</span>
+                                            {t('Parent of Product Category')} <span className="text-destructive">*</span>
                                         </>
                                     }
                                 />
@@ -179,7 +180,7 @@ export default function EditProductCategories({ product_category, product_catego
                                     onValueChange={(value) => setData('product_categories_parent_uuid', value)}
                                 >
                                     <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Select Parent of Product Category" />
+                                        <SelectValue placeholder={t('Select Parent of Product Category')} />
                                     </SelectTrigger>
                                     <SelectContent id="product_categories_parent_uuid" name="product_categories_parent_uuid">
                                         {sortedCategories.length > 0 ? (
@@ -188,22 +189,22 @@ export default function EditProductCategories({ product_category, product_catego
                                                     {category.product_categories_sub_level == 2 ? '└─ ' : ''}
                                                     {category.product_categories_name}
                                                     <span className="ml-2 text-gray-500">
-                                                        (Level {category.product_categories_sub_level})
+                                                        ({t('Level {{product_categories_sub_level}}', { product_categories_sub_level: category.product_categories_sub_level })})
                                                     </span>
                                                 </SelectItem>
                                             ))
                                         ) : (
                                             <SelectItem value="no-categories" disabled>
-                                                No categories available
+                                                {t('No categories available')}
                                             </SelectItem>
                                         )}
                                     </SelectContent>
                                 </Select>
                                 <InputError message={errors.product_categories_parent_uuid} className="mt-2" />
                             </div>
-                            <TaxRateField value={data.tax_rate} onChange={(v) => setData('tax_rate', v)} error={errors.tax_rate} inherit="Standard rate (%s)" />
+                            <TaxRateField value={data.tax_rate} onChange={(v) => setData('tax_rate', v)} error={errors.tax_rate} inherit={t('Standard rate (%s)')} />
                         </div>
-                        <PrimaryButton disabled={processing}>Update Product Category</PrimaryButton>
+                        <PrimaryButton disabled={processing}>{t('Update Product Category')}</PrimaryButton>
                     </div>
                 </form>
             </DialogContent>

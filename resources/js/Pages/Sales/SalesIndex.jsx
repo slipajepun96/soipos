@@ -21,6 +21,7 @@ import VoidSaleDialog from '@/Components/sales/VoidSaleDialog';
 import { DocTypeBadge, PaymentStatusBadge } from '@/Components/sales/SaleBadges';
 import { formatDate, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const ymd = (d) => format(d, 'yyyy-MM-dd');
 const time = (iso) => (iso ? format(new Date(iso), 'HH:mm') : '');
@@ -35,10 +36,10 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
 
     const today = ymd(new Date());
     const presets = [
-        { label: 'Today', from: today, to: today },
-        { label: 'Yesterday', from: ymd(subDays(new Date(), 1)), to: ymd(subDays(new Date(), 1)) },
-        { label: 'Last 7 days', from: ymd(subDays(new Date(), 6)), to: today },
-        { label: 'This month', from: ymd(startOfMonth(new Date())), to: today },
+        { label: t('Today'), from: today, to: today },
+        { label: t('Yesterday'), from: ymd(subDays(new Date(), 1)), to: ymd(subDays(new Date(), 1)) },
+        { label: t('Last 7 days'), from: ymd(subDays(new Date(), 6)), to: today },
+        { label: t('This month'), from: ymd(startOfMonth(new Date())), to: today },
     ];
 
     const rows = useMemo(() => {
@@ -54,31 +55,31 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
 
     return (
         <InventoryPage
-            title="Sales"
-            description={`Cash sales and invoices for ${period}`}
+            title={t('Sales')}
+            description={t('Cash sales and invoices for {{period}}', { period })}
             actions={(
                 <>
                     <Button variant="outline" asChild>
                         <Link href={route('sales.events.index')}>
                             <CalendarDays />
-                            Events
+                            {t('Events')}
                         </Link>
                     </Button>
                     <Button variant="outline" asChild>
                         <Link href={route('sales.invoices.index')}>
                             <FileText />
-                            Quotes & Invoices
+                            {t('Quotes & Invoices')}
                         </Link>
                     </Button>
                     {showTaxReport && (
                         <Button variant="outline" asChild>
-                            <Link href={route('sales.tax')}><Percent />Tax report</Link>
+                            <Link href={route('sales.tax')}><Percent />{t('Tax report')}</Link>
                         </Button>
                     )}
                     <Button asChild>
                         <Link href={route('sales.pos')}>
                             <ShoppingCart />
-                            Open POS
+                            {t('Open POS')}
                         </Link>
                     </Button>
                 </>
@@ -88,11 +89,11 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
                 <CardContent className="flex flex-col gap-4 pt-6 lg:flex-row lg:items-end">
                     <div className="grid flex-1 grid-cols-2 gap-4 sm:max-w-md">
                         <div className="space-y-2">
-                            <Label htmlFor="from">From</Label>
+                            <Label htmlFor="from">{t('From')}</Label>
                             <DatePicker id="from" value={filters.from} onChange={(v) => v && apply({ from: v, to: v > filters.to ? v : filters.to })} />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="to">To</Label>
+                            <Label htmlFor="to">{t('To')}</Label>
                             <DatePicker id="to" value={filters.to} onChange={(v) => v && apply({ to: v, from: v < filters.from ? v : filters.from })} />
                         </div>
                     </div>
@@ -112,10 +113,10 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
             </Card>
 
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <Stat label="Net sales" value={`RM ${formatMoney(summary.net)}`} hint={`${summary.count} sale${summary.count === 1 ? '' : 's'}${summary.discount > 0 ? ` · RM ${formatMoney(summary.discount)} discount` : ''}${summary.tax > 0 ? ` · incl. RM ${formatMoney(summary.tax)} tax` : ''}`} strong />
-                <Stat label="Collected" value={`RM ${formatMoney(summary.collected)}`} hint="Payments received in this period" />
-                <Stat label="On credit" value={`RM ${formatMoney(summary.on_credit)}`} hint="Unpaid from these sales" alert={summary.on_credit > 0} />
-                <Stat label="Voided" value={summary.voided} />
+                <Stat label={t('Net sales')} value={`RM ${formatMoney(summary.net)}`} hint={[t('{{count}} sales', { count: summary.count }), summary.discount > 0 && t('RM {{amount}} discount', { amount: formatMoney(summary.discount) }), summary.tax > 0 && t('incl. RM {{amount}} tax', { amount: formatMoney(summary.tax) })].filter(Boolean).join(' · ')} strong />
+                <Stat label={t('Collected', { context: 'money' })} value={`RM ${formatMoney(summary.collected)}`} hint={t('Payments received in this period')} />
+                <Stat label={t('On credit')} value={`RM ${formatMoney(summary.on_credit)}`} hint={t('Unpaid from these sales')} alert={summary.on_credit > 0} />
+                <Stat label={t('Voided')} value={summary.voided} />
             </div>
 
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -123,8 +124,8 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
                     <Card key={m.method}>
                         <CardContent className="flex items-center justify-between p-4">
                             <div>
-                                <p className="text-sm font-medium">{m.method}</p>
-                                <p className="text-xs text-muted-foreground">{m.count} payment{m.count === 1 ? '' : 's'}</p>
+                                <p className="text-sm font-medium">{t(m.method)}</p>
+                                <p className="text-xs text-muted-foreground">{t('{{count}} payments', { count: m.count })}</p>
                             </div>
                             <p className="font-semibold tabular-nums">{formatMoney(m.total)}</p>
                         </CardContent>
@@ -136,18 +137,18 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
                 <div className="border-b p-4">
                     <div className="relative w-full sm:max-w-xs">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search number, customer…" className="pl-8" />
+                        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search number, customer…')} className="pl-8" />
                     </div>
                 </div>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="pl-4">Number</TableHead>
-                            <TableHead>Customer</TableHead>
-                            <TableHead>Payment</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Total (RM)</TableHead>
-                            <TableHead className="w-36 pr-4 text-right">Actions</TableHead>
+                            <TableHead className="pl-4">{t('Number')}</TableHead>
+                            <TableHead>{t('Customer')}</TableHead>
+                            <TableHead>{t('Payment')}</TableHead>
+                            <TableHead>{t('Status')}</TableHead>
+                            <TableHead className="text-right">{t('Total (RM)')}</TableHead>
+                            <TableHead className="w-36 pr-4 text-right">{t('Actions')}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -166,18 +167,18 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
                                             </Link>
                                         )}
                                         <div className="text-xs text-muted-foreground">
-                                            {filters.from !== filters.to && `${formatDate(sale.sale_date)} `}{time(sale.created_at)} · {sale.cashier_name || '—'} · {sale.items_count} item{sale.items_count === 1 ? '' : 's'}
+                                            {filters.from !== filters.to && `${formatDate(sale.sale_date)} `}{[time(sale.created_at), sale.cashier_name || '—', t('{{quantity}} items', { count: sale.items_count, quantity: sale.items_count })].join(' · ')}
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        <div>{sale.customer_company || sale.customer_name || 'Walk-in customer'}</div>
+                                        <div>{sale.customer_company || t(sale.customer_name || 'Walk-in customer')}</div>
                                         {sale.customer_phone && <div className="text-xs text-muted-foreground">{sale.customer_phone}</div>}
                                     </TableCell>
-                                    <TableCell>{sale.payment_method || 'Pay later'}</TableCell>
+                                    <TableCell>{t(sale.payment_method || 'Pay later')}</TableCell>
                                     <TableCell>
                                         <PaymentStatusBadge sale={sale} />
                                         {!voided && sale.balance_due > 0 && (
-                                            <div className="mt-1 text-xs text-muted-foreground tabular-nums">Due {formatMoney(sale.balance_due)}</div>
+                                            <div className="mt-1 text-xs text-muted-foreground tabular-nums">{t('Due {{balance_due}}', { balance_due: formatMoney(sale.balance_due) })}</div>
                                         )}
                                     </TableCell>
                                     <TableCell className={cn('text-right font-medium tabular-nums', voided && 'line-through')}>
@@ -185,14 +186,14 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
                                     </TableCell>
                                     <TableCell className="pr-4">
                                         <div className="flex justify-end gap-1">
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewing(sale)} aria-label="View">
+                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewing(sale)} aria-label={t('View')}>
                                                 <Eye />
                                             </Button>
                                             <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
                                                 <a
                                                     href={route(sale.document_type === 'invoice' ? 'sales.invoice' : 'sales.receipt', sale.id)}
                                                     target="_blank" rel="noopener"
-                                                    aria-label={sale.document_type === 'invoice' ? 'Invoice PDF' : 'Print cash sale'}
+                                                    aria-label={sale.document_type === 'invoice' ? t('Invoice PDF') : t('Print cash sale')}
                                                 >
                                                     {sale.document_type === 'invoice' ? <FileText /> : <Printer />}
                                                 </a>
@@ -202,7 +203,7 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
                                                 className="h-8 w-8 text-muted-foreground hover:text-destructive"
                                                 disabled={voided}
                                                 onClick={() => setVoiding(sale)}
-                                                aria-label="Void"
+                                                aria-label={t('Void')}
                                             >
                                                 <Ban />
                                             </Button>
@@ -214,14 +215,14 @@ export default function SalesIndex({ filters, sales = [], summary, showTaxReport
                         {rows.length === 0 && (
                             <TableRow>
                                 <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                                    {sales.length === 0 ? 'No sales in this period.' : 'No sales match your search.'}
+                                    {sales.length === 0 ? t('No sales in this period.') : t('No sales match your search.')}
                                 </TableCell>
                             </TableRow>
                         )}
                     </TableBody>
                 </Table>
                 <div className="border-t px-4 py-3 text-sm text-muted-foreground">
-                    {rows.length} of {sales.length} sales
+                    {t('{{shown}} of {{total}} sales', { shown: rows.length, total: sales.length })}
                 </div>
             </Card>
 

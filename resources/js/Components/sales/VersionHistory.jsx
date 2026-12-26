@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { FileText } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
+import { t } from '@/lib/i18n';
 
 const when = (iso) => (iso ? format(new Date(iso), 'dd/MM/yyyy HH:mm') : '');
 
@@ -18,7 +19,7 @@ export default function VersionHistory({ document: doc, issuedBy, currentPdf }) 
             current: !old,
             at: when(change?.created_at ?? doc.created_at),
             by: change ? change.created_by : issuedBy,
-            note: change ? change.reason : 'First issued',
+            note: change ? change.reason : t('First issued'),
             pdf: old ? route('sales.versions.pdf', old.id) : currentPdf,
         };
     });
@@ -29,14 +30,14 @@ export default function VersionHistory({ document: doc, issuedBy, currentPdf }) 
                 <li key={r.number} className="flex items-center justify-between gap-3 px-4 py-2">
                     <div className="min-w-0">
                         <p className="font-medium">
-                            Revision {r.number}
-                            {r.current && <span className="ml-2 text-xs font-normal text-muted-foreground">Current</span>}
+                            {t('Revision {{number}}', { number: r.number })}
+                            {r.current && <span className="ml-2 text-xs font-normal text-muted-foreground">{t('Current')}</span>}
                         </p>
                         {r.note && <p className="break-words">{r.note}</p>}
                         <p className="text-xs text-muted-foreground">{[r.at, r.by].filter(Boolean).join(' · ')}</p>
                     </div>
                     <Button variant="ghost" size="sm" asChild>
-                        <a href={r.pdf} target="_blank" rel="noopener" aria-label={`PDF of revision ${r.number}`}><FileText />PDF</a>
+                        <a href={r.pdf} target="_blank" rel="noopener" aria-label={t('PDF of revision {{number}}', { number: r.number })}><FileText />PDF</a>
                     </Button>
                 </li>
             ))}

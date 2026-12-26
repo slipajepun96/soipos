@@ -4,6 +4,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { Transition } from '@headlessui/react';
 import { Link, useForm, usePage } from '@inertiajs/react';
+import { t } from '@/lib/i18n';
 
 export default function UpdateProfileInformation({
     mustVerifyEmail,
@@ -28,17 +29,17 @@ export default function UpdateProfileInformation({
         <section className={className}>
             <header>
                 <h2 className="text-lg font-medium text-gray-900">
-                    Profile Information
+                    {t('Profile Information')}
                 </h2>
 
                 <p className="mt-1 text-sm text-gray-600">
-                    Update your display name.
+                    {t('Update your display name.')}
                 </p>
             </header>
 
             <form onSubmit={submit} className="mt-6 space-y-6">
                 <div>
-                    <InputLabel htmlFor="name" value="Name" />
+                    <InputLabel htmlFor="name" value={t('Name')} />
 
                     <TextInput
                         id="name"
@@ -54,7 +55,7 @@ export default function UpdateProfileInformation({
                 </div>
 
                 <div>
-                    <InputLabel htmlFor="email" value="Email" />
+                    <InputLabel htmlFor="email" value={t('Email')} />
 
                     <TextInput
                         id="email"
@@ -64,11 +65,11 @@ export default function UpdateProfileInformation({
                         readOnly
                         disabled
                     />
-                    <p className="mt-1 text-xs text-muted-foreground">You log in with this email. Ask your company owner to change it.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{t('You log in with this email. Ask your company owner to change it.')}</p>
                 </div>
 
                 <div className="flex items-center gap-4">
-                    <PrimaryButton disabled={processing}>Save</PrimaryButton>
+                    <PrimaryButton disabled={processing}>{t('Save')}</PrimaryButton>
 
                     <Transition
                         show={recentlySuccessful}
@@ -78,7 +79,7 @@ export default function UpdateProfileInformation({
                         leaveTo="opacity-0"
                     >
                         <p className="text-sm text-gray-600">
-                            Saved.
+                            {t('Saved.')}
                         </p>
                     </Transition>
                 </div>

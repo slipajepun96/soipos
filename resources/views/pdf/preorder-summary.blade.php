@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
-    <title>Packing summary — {{ $session->name }}</title>
+    <title>{{ __('Packing summary — :name', ['name' => $session->name]) }}</title>
     @php
         $money = fn ($v) => number_format((float) $v, 2);
         $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ','), '0'), '.');
@@ -47,69 +47,69 @@
     <table>
         <tr>
             <td>
-                <div class="label">{{ $shop['store_name'] }} · Packing summary</div>
+                <div class="label">{{ $shop['store_name'] }} · {{ __('Packing summary') }}</div>
                 <h1>{{ $session->name }}</h1>
             </td>
             <td class="right muted">
                 @include('pdf.partials.logo', ['shop' => $shop, 'width' => 140, 'height' => 45, 'align' => 'right', 'gap' => 4])
-                Printed {{ now()->format('d/m/Y H:i') }}
+                {{ __('Printed :value', ['value' => now()->format('d/m/Y H:i')]) }}
             </td>
         </tr>
     </table>
     <table class="meta">
         <tr>
-            <td style="width: 33%"><div class="label">Pickup</div>{{ $session->pickup_date?->format('D, d/m/Y') ?? '—' }}@if ($session->pickup_time), {{ $session->pickup_time }}@endif</td>
-            <td><div class="label">Location</div>{{ $session->pickup_location ?: '—' }}</td>
+            <td style="width: 33%"><div class="label">{{ __('Pickup') }}</div>{{ $session->pickup_date?->translatedFormat('D, d/m/Y') ?? '—' }}@if ($session->pickup_time), {{ $session->pickup_time }}@endif</td>
+            <td><div class="label">{{ __('Location') }}</div>{{ $session->pickup_location ?: '—' }}</td>
         </tr>
     </table>
 
     <table class="stats" style="margin-top: 12px">
         <tr>
-            <td><div class="label">Orders to pack</div><div class="big">{{ $orders->count() }}</div></td>
-            <td><div class="label">Units to pack</div><div class="big">{{ $items->sum('pending_units') }}</div></td>
-            <td><div class="label">To collect</div><div class="big">RM {{ $money($orders->sum('total')) }}</div></td>
-            <td><div class="label">Already collected</div><div class="big">{{ collect($summary['items'])->sum('collected_units') }} units</div></td>
+            <td><div class="label">{{ __('Orders to pack') }}</div><div class="big">{{ $orders->count() }}</div></td>
+            <td><div class="label">{{ __('Units to pack') }}</div><div class="big">{{ $items->sum('pending_units') }}</div></td>
+            <td><div class="label">{{ __('To collect') }}</div><div class="big">RM {{ $money($orders->sum('total')) }}</div></td>
+            <td><div class="label">{{ __('Already collected') }}</div><div class="big">{{ __(':sum units', ['sum' => collect($summary['items'])->sum('collected_units')]) }}</div></td>
         </tr>
     </table>
 
-    <h2>What to pack</h2>
+    <h2>{{ __('What to pack') }}</h2>
     <table class="grid">
         <thead>
             <tr>
                 <th style="width: 18px"></th>
-                <th>Item</th>
-                <th class="right">Orders</th>
-                <th class="right">Units</th>
-                <th class="right">Stock units</th>
-                <th class="right">Value (RM)</th>
+                <th>{{ __('Item') }}</th>
+                <th class="right">{{ __('Orders') }}</th>
+                <th class="right">{{ __('Units') }}</th>
+                <th class="right">{{ __('Stock units') }}</th>
+                <th class="right">{{ __('Value (RM)') }}</th>
             </tr>
         </thead>
         <tbody>
             @forelse ($items as $item)
                 <tr>
                     <td><span class="box"></span></td>
-                    <td><span class="bold">{{ $item['label'] }}</span> <span class="muted">· {{ $item['tracked'] ? $item['product_name'] : 'Custom item' }}</span></td>
+                    <td><span class="bold">{{ $item['label'] }}</span> <span class="muted">· {{ $item['tracked'] ? $item['product_name'] : __('Custom item') }}</span></td>
                     <td class="right">{{ $item['orders'] }}</td>
                     <td class="right big">{{ $item['pending_units'] }}</td>
-                    <td class="right">{!! $item['tracked'] ? e($qty($item['stock_needed']) . ' units') : '<span class="muted">Not tracked</span>' !!}</td>
+                    <td class="right">{!! $item['tracked'] ? e(__(':sum units', ['sum' => $qty($item['stock_needed'])])) : '<span class="muted">'.e(__('Not tracked')).'</span>' !!}</td>
                     <td class="right">{{ $money($item['pending_units'] * $item['price']) }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="center muted">Nothing left to pack.</td></tr>
+                <tr><td colspan="6" class="center muted">{{ __('Nothing left to pack.') }}</td></tr>
             @endforelse
         </tbody>
     </table>
 
     @php $products = collect($summary['products'])->where('needed', '>', 0)->values(); @endphp
     @if ($products->isNotEmpty())
-        <h2>Stock check</h2>
+        <h2>{{ __('Stock check') }}</h2>
         <table class="grid">
             <thead>
                 <tr>
-                    <th>Product</th>
-                    <th class="right">Units needed</th>
-                    <th class="right">In stock</th>
-                    <th class="right">Short</th>
+                    <th>{{ __('Product') }}</th>
+                    <th class="right">{{ __('Units needed') }}</th>
+                    <th class="right">{{ __('In stock') }}</th>
+                    <th class="right">{{ __('Short') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -126,17 +126,17 @@
     @endif
 
     @if ($orders->isNotEmpty())
-        <h2>Per customer</h2>
+        <h2>{{ __('Per customer') }}</h2>
         <table class="grid checklist">
             <thead>
                 <tr>
                     <th style="width: 18px"></th>
-                    <th style="width: 62px">Order</th>
-                    <th style="width: 120px">Customer</th>
+                    <th style="width: 62px">{{ __('Order') }}</th>
+                    <th style="width: 120px">{{ __('Customer') }}</th>
                     @foreach ($items as $item)
                         <th class="center">{{ $item['label'] }}</th>
                     @endforeach
-                    <th class="right" style="width: 60px">Total</th>
+                    <th class="right" style="width: 60px">{{ __('Total') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -155,7 +155,7 @@
             </tbody>
             <tfoot>
                 <tr>
-                    <td colspan="3">Total</td>
+                    <td colspan="3">{{ __('Total') }}</td>
                     @foreach ($items as $item)
                         <td class="center">{{ $item['pending_units'] }}</td>
                     @endforeach

@@ -22,11 +22,14 @@ class PublicTableController extends Controller
     public function show(string $token): Response
     {
         $table = $this->table($token);
+        if (! $this->takesOrders($table)) {
+            return Inertia::render('Public/TableClosed', ['table' => $table->name, 'shop' => $this->shop()]);
+        }
 
         return Inertia::render('Public/TableOrder', [
             'token' => $token,
             'table' => $table->name,
-            'shop' => ['name' => Setting::store()['store_name'], 'phone' => Setting::store()['phone']],
+            'shop' => $this->shop(),
             'menu' => fn () => $this->menu(),
             'order' => fn () => $this->order($table),
         ]);
@@ -35,24 +38,38 @@ class PublicTableController extends Controller
     public function store(Request $request, string $token): RedirectResponse
     {
         $table = $this->table($token);
+        if (! $this->takesOrders($table)) {
+            return redirect()->route('table.show', $token);
+        }
         $data = $request->validate([
             'batch' => ['required', 'uuid'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.product_id' => ['required', 'string'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
             'items.*.note' => ['nullable', 'string', 'max:200'],
-        ], ['items.required' => 'Choose at least one item.']);
+        ], ['items.required' => __('Choose at least one item.')]);
 
         // Prices come from the menu here, never from the phone; weighed items are ordered from staff.
         $onMenu = collect($this->menu())->pluck('items')->flatten(1)->pluck('id')->flip();
         $items = array_map(fn ($i) => ['product_id' => $i['product_id'], 'quantity' => $i['quantity'], 'note' => $i['note'] ?? null],
             array_filter($data['items'], fn ($i) => $onMenu->has($i['product_id'])));
         if (count($items) !== count($data['items'])) {
-            return back()->withErrors(['items' => 'Something you chose is no longer available. Refresh the page and try again.']);
+            return back()->withErrors(['items' => __('Something you chose is no longer available. Refresh the page and try again.')]);
         }
         $this->orders->add($table, $items, $data['batch'], null);
 
         return redirect()->route('table.show', $token);
+    }
+
+    /** QR ordering is an add-on; the tables themselves are not. */
+    private function takesOrders(DiningTable $table): bool
+    {
+        return (bool) Store::with('company')->find($table->store_id)?->hasQrOrdering();
+    }
+
+    private function shop(): array
+    {
+        return ['name' => Setting::store()['store_name'], 'phone' => Setting::store()['phone']];
     }
 
     /** The code's table; also switches this request to that table's store. */

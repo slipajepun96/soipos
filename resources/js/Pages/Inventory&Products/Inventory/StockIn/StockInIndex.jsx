@@ -3,25 +3,26 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import InventoryPage from '@/Components/inventory/InventoryPage';
 import DocumentTable from '@/Components/inventory/DocumentTable';
+import { t } from '@/lib/i18n';
 
 export default function StockInIndex({ stock_docs = [] }) {
     return (
         <InventoryPage
-            title="Stock In"
-            description="Goods received from suppliers and opening balances."
+            title={t('Stock In')}
+            description={t('Goods received from suppliers and opening balances.')}
             backHref={route('inventory.index')}
             actions={(
                 <>
                     <Button variant="outline" asChild>
                         <Link href={route('inventory.stockIn.addOpeningStock')}>
                             <Plus />
-                            Opening stock
+                            {t('Opening stock')}
                         </Link>
                     </Button>
                     <Button asChild>
                         <Link href={route('inventory.stockIn.addGRN')}>
                             <Plus />
-                            New GRN
+                            {t('New GRN')}
                         </Link>
                     </Button>
                 </>
@@ -31,7 +32,7 @@ export default function StockInIndex({ stock_docs = [] }) {
                 docs={stock_docs}
                 types={['GRN', 'Opening Stock']}
                 deleteRoute="inventory.stockIn.delete"
-                partyLabel="Supplier"
+                partyLabel={t('Supplier')}
             />
         </InventoryPage>
     );

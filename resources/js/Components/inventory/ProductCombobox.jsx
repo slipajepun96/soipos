@@ -4,12 +4,13 @@ import { Button } from '@/Components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/Components/ui/popover';
 import { cn } from '@/lib/utils';
 import { formatQty, formatUnits, productLabel } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 /**
  * Searchable product picker. `available` (optional) is a map of product id to
  * stock on hand, shown next to each product.
  */
-export default function ProductCombobox({ id, products, value, onChange, available, disabledIds = [], placeholder = 'Select product…' }) {
+export default function ProductCombobox({ id, products, value, onChange, available, disabledIds = [], placeholder = t('Select product…') }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const selected = products.find((p) => String(p.id) === String(value));
@@ -44,13 +45,13 @@ export default function ProductCombobox({ id, products, value, onChange, availab
                         autoFocus
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Search name or SKU…"
+                        placeholder={t('Search name or SKU…')}
                         className="h-10 w-full border-0 bg-transparent p-0 text-sm outline-none placeholder:text-muted-foreground focus:ring-0"
                     />
                 </div>
                 <div className="max-h-72 overflow-y-auto p-1">
                     {filtered.length === 0 && (
-                        <p className="py-6 text-center text-sm text-muted-foreground">No product found.</p>
+                        <p className="py-6 text-center text-sm text-muted-foreground">{t('No product found.')}</p>
                     )}
                     {filtered.map((product) => {
                         const isSelected = String(product.id) === String(value);
@@ -67,12 +68,12 @@ export default function ProductCombobox({ id, products, value, onChange, availab
                                 <span className="min-w-0 flex-1">
                                     <span className="block truncate">{productLabel(product)}</span>
                                     {product.product_sku_code && (
-                                        <span className="block truncate text-xs text-muted-foreground">SKU {product.product_sku_code}</span>
+                                        <span className="block truncate text-xs text-muted-foreground">{t('SKU {{product_sku_code}}', { product_sku_code: product.product_sku_code })}</span>
                                     )}
                                 </span>
                                 {available && (
                                     <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                                        {(product.track_stock === false && !product.is_bundle) || available[product.id] === null ? 'No stock kept' : formatUnits(available[product.id] || 0, product)}
+                                        {(product.track_stock === false && !product.is_bundle) || available[product.id] === null ? t('No stock kept') : formatUnits(available[product.id] || 0, product)}
                                     </span>
                                 )}
                             </button>

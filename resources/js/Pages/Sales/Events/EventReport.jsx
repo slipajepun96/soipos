@@ -20,6 +20,7 @@ import { DocTypeBadge, PaymentStatusBadge } from '@/Components/sales/SaleBadges'
 import { formatDate, formatMoney, formatQty } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { eventDates } from './EventsIndex';
+import { formatDay, t } from '@/lib/i18n';
 
 const PAYMENT_METHODS = ['Cash', 'Card', 'E-Wallet', 'Bank Transfer'];
 
@@ -35,7 +36,7 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" />{eventDates(event)}</span>
                     {event.location && <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{event.location}</span>}
-                    <Badge variant={event.status === 'closed' ? 'outline' : 'default'}>{event.status === 'closed' ? 'Closed' : 'Open'}</Badge>
+                    <Badge variant={event.status === 'closed' ? 'outline' : 'default'}>{event.status === 'closed' ? t('Closed') : t('Open')}</Badge>
                 </span>
             )}
             backHref={route('sales.events.index')}
@@ -43,7 +44,7 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
                 <Button variant="outline" asChild>
                     <a href={route('sales.events.pdf', event.id)}>
                         <Download />
-                        Download PDF
+                        {t('Download PDF')}
                     </a>
                 </Button>
             )}
@@ -56,26 +57,26 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
             />
 
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <Stat label="Net sales" value={`RM ${formatMoney(summary.net)}`} hint={[summary.discount > 0 && `After RM ${formatMoney(summary.discount)} discount`, summary.tax > 0 && `incl. RM ${formatMoney(summary.tax)} tax`].filter(Boolean).join(' · ') || undefined} strong />
-                <Stat label="Transactions" value={summary.count} hint={`Avg RM ${formatMoney(summary.average)} per sale`} />
-                <Stat label="Items sold" value={formatQty(summary.items_sold)} hint={`${products.length} product${products.length === 1 ? '' : 's'}`} />
-                <Stat label="Gross profit" value={`RM ${formatMoney(summary.profit)}`} hint={`${summary.margin}% margin · cost RM ${formatMoney(summary.cost)}`} />
-                <Stat label="Collected" value={`RM ${formatMoney(summary.collected)}`} />
-                <Stat label="Outstanding" value={`RM ${formatMoney(summary.outstanding)}`} alert={summary.outstanding > 0} />
-                <Stat label="Voided" value={summary.voided} hint={summary.voided ? `RM ${formatMoney(summary.voided_total)}` : undefined} />
-                <Stat label="Days with sales" value={by_day.length} />
+                <Stat label={t('Net sales')} value={`RM ${formatMoney(summary.net)}`} hint={[summary.discount > 0 && t('After RM {{discount}} discount', { discount: formatMoney(summary.discount) }), summary.tax > 0 && t('incl. RM {{amount}} tax', { amount: formatMoney(summary.tax) })].filter(Boolean).join(' · ') || undefined} strong />
+                <Stat label={t('Transactions')} value={summary.count} hint={t('Avg RM {{average}} per sale', { average: formatMoney(summary.average) })} />
+                <Stat label={t('Items sold')} value={formatQty(summary.items_sold)} hint={t('{{count}} products', { count: products.length })} />
+                <Stat label={t('Gross profit')} value={`RM ${formatMoney(summary.profit)}`} hint={t('{{margin}}% margin · cost RM {{cost}}', { margin: summary.margin, cost: formatMoney(summary.cost) })} />
+                <Stat label={t('Collected', { context: 'money' })} value={`RM ${formatMoney(summary.collected)}`} />
+                <Stat label={t('Outstanding')} value={`RM ${formatMoney(summary.outstanding)}`} alert={summary.outstanding > 0} />
+                <Stat label={t('Voided')} value={summary.voided} hint={summary.voided ? `RM ${formatMoney(summary.voided_total)}` : undefined} />
+                <Stat label={t('Days with sales')} value={by_day.length} />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
                 <Card>
-                    <CardHeader><CardTitle className="text-base">By payment method</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-base">{t('By payment method')}</CardTitle></CardHeader>
                     <CardContent className="space-y-3">
                         {by_method.map((m) => {
                             const pct = summary.collected > 0 ? (m.total / summary.collected) * 100 : 0;
                             return (
                                 <div key={m.method} className="space-y-1">
                                     <div className="flex justify-between text-sm">
-                                        <span>{m.method} <span className="text-muted-foreground">· {m.count}</span></span>
+                                        <span>{t(m.method)} <span className="text-muted-foreground">· {m.count}</span></span>
                                         <span className="font-medium tabular-nums">RM {formatMoney(m.total)}</span>
                                     </div>
                                     <div className="h-2 rounded-full bg-muted">
@@ -88,13 +89,13 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
                 </Card>
 
                 <Card>
-                    <CardHeader><CardTitle className="text-base">By day</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-base">{t('By day')}</CardTitle></CardHeader>
                     <CardContent className="space-y-3">
-                        {by_day.length === 0 && <p className="text-sm text-muted-foreground">No sales yet.</p>}
+                        {by_day.length === 0 && <p className="text-sm text-muted-foreground">{t('No sales yet.')}</p>}
                         {by_day.map((d) => (
                             <div key={d.date} className="space-y-1">
                                 <div className="flex justify-between text-sm">
-                                    <span>{format(new Date(`${d.date}T00:00:00`), 'EEE, dd/MM')} <span className="text-muted-foreground">· {d.count} sale{d.count === 1 ? '' : 's'}</span></span>
+                                    <span>{formatDay(new Date(`${d.date}T00:00:00`), 'EEE, dd/MM')} <span className="text-muted-foreground">{'· '}{t('{{count}} sales', { count: d.count })}</span></span>
                                     <span className="font-medium tabular-nums">RM {formatMoney(d.net)}</span>
                                 </div>
                                 <div className="h-2 rounded-full bg-muted">
@@ -107,16 +108,16 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
             </div>
 
             <Card>
-                <CardHeader><CardTitle className="text-base">Products sold</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-base">{t('Products sold')}</CardTitle></CardHeader>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="pl-6">Product</TableHead>
-                            <TableHead className="text-right">Qty</TableHead>
-                            <TableHead className="text-right">Revenue (RM)</TableHead>
-                            <TableHead className="hidden text-right sm:table-cell">Share</TableHead>
-                            <TableHead className="text-right">Cost (RM)</TableHead>
-                            <TableHead className="pr-6 text-right">Profit (RM)</TableHead>
+                            <TableHead className="pl-6">{t('Product')}</TableHead>
+                            <TableHead className="text-right">{t('Qty')}</TableHead>
+                            <TableHead className="text-right">{t('Revenue (RM)')}</TableHead>
+                            <TableHead className="hidden text-right sm:table-cell">{t('Share')}</TableHead>
+                            <TableHead className="text-right">{t('Cost (RM)')}</TableHead>
+                            <TableHead className="pr-6 text-right">{t('Profit (RM)')}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -133,13 +134,13 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
                             </TableRow>
                         ))}
                         {products.length === 0 && (
-                            <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No products sold yet.</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">{t('No products sold yet.')}</TableCell></TableRow>
                         )}
                     </TableBody>
                     {products.length > 0 && (
                         <TableFooter>
                             <TableRow>
-                                <TableCell className="pl-6">Total <span className="font-normal text-muted-foreground">(before order discounts)</span></TableCell>
+                                <TableCell className="pl-6">{t('Total')} <span className="font-normal text-muted-foreground">({t('before order discounts')})</span></TableCell>
                                 <TableCell className="text-right tabular-nums">{formatQty(summary.items_sold)}</TableCell>
                                 <TableCell className="text-right tabular-nums">{formatMoney(revenueTotal)}</TableCell>
                                 <TableCell className="hidden sm:table-cell" />
@@ -152,15 +153,15 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
             </Card>
 
             <Card>
-                <CardHeader><CardTitle className="text-base">Transactions</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-base">{t('Transactions')}</CardTitle></CardHeader>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="pl-6">Number</TableHead>
-                            <TableHead>Customer</TableHead>
-                            <TableHead>Payment</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="pr-6 text-right">Total (RM)</TableHead>
+                            <TableHead className="pl-6">{t('Number')}</TableHead>
+                            <TableHead>{t('Customer')}</TableHead>
+                            <TableHead>{t('Payment')}</TableHead>
+                            <TableHead>{t('Status')}</TableHead>
+                            <TableHead className="pr-6 text-right">{t('Total (RM)')}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -175,15 +176,15 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
                                         </div>
                                         <div className="text-xs text-muted-foreground">{formatDate(s.sale_date)} {format(new Date(s.created_at), 'HH:mm')} · {s.cashier_name}</div>
                                     </TableCell>
-                                    <TableCell>{s.customer_company || s.customer_name}</TableCell>
-                                    <TableCell>{s.payment_method || 'Pay later'}</TableCell>
+                                    <TableCell>{s.customer_company || t(s.customer_name)}</TableCell>
+                                    <TableCell>{t(s.payment_method || 'Pay later')}</TableCell>
                                     <TableCell><PaymentStatusBadge sale={s} /></TableCell>
                                     <TableCell className={cn('pr-6 text-right font-medium tabular-nums', voided && 'line-through')}>{formatMoney(s.total)}</TableCell>
                                 </TableRow>
                             );
                         })}
                         {sales.length === 0 && (
-                            <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No transactions yet. Select this event on the POS to start.</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">{t('No transactions yet. Select this event on the POS to start.')}</TableCell></TableRow>
                         )}
                     </TableBody>
                 </Table>
@@ -191,7 +192,7 @@ export default function EventReport({ event, summary, by_method = [], by_day = [
 
             {event.notes && (
                 <Card>
-                    <CardHeader><CardTitle className="text-base">Notes</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-base">{t('Notes')}</CardTitle></CardHeader>
                     <CardContent className="whitespace-pre-line text-sm">{event.notes}</CardContent>
                 </Card>
             )}

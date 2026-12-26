@@ -155,7 +155,7 @@ class InventoryController extends Controller
 
         return Redirect::route('inventory.stockIn.index')->with([
             'type' => 'success',
-            'message' => "{$type} {$docNum} saved successfully.",
+            'message' => __(':type :number saved successfully.', ['type' => __($type), 'number' => $docNum]),
         ]);
     }
 
@@ -231,7 +231,7 @@ class InventoryController extends Controller
 
         return Redirect::route('inventory.stockOut.index')->with([
             'type' => 'success',
-            'message' => "{$validated['document_type']} {$docNum} saved successfully.",
+            'message' => __(':document_type :number saved successfully.', ['document_type' => __($validated['document_type']), 'number' => $docNum]),
         ]);
     }
 
@@ -312,7 +312,7 @@ class InventoryController extends Controller
 
             if (empty($lines)) {
                 throw ValidationException::withMessages([
-                    'items' => 'Counted quantities match the system balance. Nothing to adjust.',
+                    'items' => __('Counted quantities match the system balance. Nothing to adjust.'),
                 ]);
             }
 
@@ -323,7 +323,7 @@ class InventoryController extends Controller
 
         return Redirect::route('inventory.adjustment.index')->with([
             'type' => 'success',
-            'message' => "Stock Adjustment {$docNum} saved successfully.",
+            'message' => __('Stock Adjustment :number saved successfully.', ['number' => $docNum]),
         ]);
     }
 
@@ -335,7 +335,7 @@ class InventoryController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'string', $this->activeProductRule()],
             'items.*.quantity' => ['required', 'numeric', 'min:0.001'],
-        ], [], ['remarks' => 'disposal reason']);
+        ], [], ['remarks' => __('disposal reason')]);
         Product::assertQuantities($validated['items'], 'quantity');
 
         $docNum = DB::transaction(function () use ($validated) {
@@ -348,7 +348,7 @@ class InventoryController extends Controller
 
         return Redirect::route('inventory.adjustment.index')->with([
             'type' => 'success',
-            'message' => "Item Disposal Note {$docNum} saved successfully.",
+            'message' => __('Item Disposal Note :number saved successfully.', ['number' => $docNum]),
         ]);
     }
 
@@ -378,8 +378,8 @@ class InventoryController extends Controller
         [$product, $from, $to, $card] = $this->stockCardData($request);
         abort_unless($product, 404);
 
-        $fileName = 'Stock Card - ' . preg_replace('/[^A-Za-z0-9 _-]/', '', $product->product_name)
-            . " ({$from} to {$to}).pdf";
+        $fileName = __('Stock Card') . ' - ' . preg_replace('/[^A-Za-z0-9 _-]/', '', $product->product_name)
+            . " ({$from} - {$to}).pdf";
 
         return Pdf::loadView('pdf.stock-card', [
             'product' => $product,
@@ -540,7 +540,7 @@ class InventoryController extends Controller
 
             if (Sale::where('stock_doc_num', $doc->stock_doc_num)->exists()) {
                 throw ValidationException::withMessages([
-                    'delete' => "{$doc->stock_doc_num} belongs to a POS sale. Void it from Sales instead.",
+                    'delete' => __(':number belongs to a POS sale. Void it from Sales instead.', ['number' => $doc->stock_doc_num]),
                 ]);
             }
 
@@ -549,7 +549,7 @@ class InventoryController extends Controller
 
         return Redirect::route($redirectRoute)->with([
             'type' => 'success',
-            'message' => 'Document deleted successfully.',
+            'message' => __('Document deleted successfully.'),
         ]);
     }
 

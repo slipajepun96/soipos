@@ -3,16 +3,17 @@ import { Camera, CameraOff, Check, Flashlight, Loader2, X } from 'lucide-react';
 import { Button } from '@/Components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'codabar', 'itf', 'qr_code', 'data_matrix'];
 const SAME_CODE_PAUSE = 1500; // ms before the same barcode counts again (continuous mode)
 
 function cameraError(error) {
-    if (!window.isSecureContext) return 'The camera only works on a secure (https) page. Open the POS through its https address.';
-    if (error?.name === 'NotAllowedError') return 'Camera permission was denied. Allow camera access for this site in your browser settings, then try again.';
-    if (error?.name === 'NotFoundError' || error?.name === 'OverconstrainedError') return 'No camera found on this device.';
-    if (error?.name === 'NotReadableError') return 'The camera is being used by another app. Close it and try again.';
-    return 'Could not start the camera.';
+    if (!window.isSecureContext) return t('The camera only works on a secure (https) page. Open the POS through its https address.');
+    if (error?.name === 'NotAllowedError') return t('Camera permission was denied. Allow camera access for this site in your browser settings, then try again.');
+    if (error?.name === 'NotFoundError' || error?.name === 'OverconstrainedError') return t('No camera found on this device.');
+    if (error?.name === 'NotReadableError') return t('The camera is being used by another app. Close it and try again.');
+    return t('Could not start the camera.');
 }
 
 /** Native BarcodeDetector where supported (Chrome/Android), otherwise ZXing. Returns stop(). */
@@ -54,7 +55,7 @@ async function startDecoder(stream, video, onCode) {
  * show what happened. In continuous mode the camera stays open for the next item;
  * `single` closes it after the first accepted code.
  */
-export default function BarcodeScannerDialog({ open, onOpenChange, onDetected, single = false, title = 'Scan barcode', description = 'Point the camera at the product barcode.' }) {
+export default function BarcodeScannerDialog({ open, onOpenChange, onDetected, single = false, title = t('Scan barcode'), description = t('Point the camera at the product barcode.') }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="gap-3 p-4 sm:max-w-md">
@@ -103,7 +104,7 @@ function Scanner({ onDetected, onClose, single }) {
             if (!code || (code === lastRef.current.code && now - lastRef.current.at < SAME_CODE_PAUSE)) return;
             lastRef.current = { code, at: now };
 
-            const outcome = onDetectedRef.current(code) || { ok: false, message: `No product with barcode ${code}.` };
+            const outcome = onDetectedRef.current(code) || { ok: false, message: t('No product with barcode {{code}}.', { code }) };
             setResult(outcome);
             if (outcome.ok) navigator.vibrate?.(60);
             else navigator.vibrate?.([40, 60, 40]);
@@ -158,8 +159,8 @@ function Scanner({ onDetected, onClose, single }) {
             <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-6 text-center">
                 <CameraOff className="h-8 w-8 text-muted-foreground" />
                 <p className="text-sm">{error}</p>
-                <p className="text-xs text-muted-foreground">You can still type the code, or scan it with a USB / Bluetooth scanner.</p>
-                <Button variant="outline" onClick={onClose}>Close</Button>
+                <p className="text-xs text-muted-foreground">{t('You can still type the code, or scan it with a USB / Bluetooth scanner.')}</p>
+                <Button variant="outline" onClick={onClose}>{t('Close')}</Button>
             </div>
         );
     }
@@ -172,7 +173,7 @@ function Scanner({ onDetected, onClose, single }) {
                 <div className="pointer-events-none absolute inset-x-[10%] top-1/2 h-1/3 -translate-y-1/2 rounded-md border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
                 {status === 'starting' && (
                     <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-white">
-                        <Loader2 className="h-4 w-4 animate-spin" />Starting camera…
+                        <Loader2 className="h-4 w-4 animate-spin" />{t('Starting camera…')}
                     </div>
                 )}
                 {result && (
@@ -192,7 +193,7 @@ function Scanner({ onDetected, onClose, single }) {
                         variant={torch ? 'default' : 'secondary'}
                         className="absolute right-3 top-3 h-9 w-9 rounded-full"
                         onClick={toggleTorch}
-                        aria-label={torch ? 'Turn flashlight off' : 'Turn flashlight on'}
+                        aria-label={torch ? t('Turn flashlight off') : t('Turn flashlight on')}
                     >
                         <Flashlight />
                     </Button>
@@ -207,10 +208,10 @@ function Scanner({ onDetected, onClose, single }) {
                         checked={continuous}
                         onChange={(e) => setContinuous(e.target.checked)}
                     />
-                    Keep scanning after each item
+                    {t('Keep scanning after each item')}
                 </label>
                 <Button onClick={onClose}>
-                    {single ? 'Cancel' : <><Camera />Done</>}
+                    {single ? t('Cancel') : <><Camera />{t('Done')}</>}
                 </Button>
             </div>
         </div>

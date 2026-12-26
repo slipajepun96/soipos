@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ChevronRight, LogOut, Settings, Store } from 'lucide-react';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Badge } from '@/Components/ui/badge';
+import { t } from '@/lib/i18n';
 
 /** After login (or from the menu): pick which of your stores to work in. */
 export default function ChooseStore({ stores, currentStoreId, isOwner }) {
@@ -11,12 +12,12 @@ export default function ChooseStore({ stores, currentStoreId, isOwner }) {
 
     return (
         <GuestLayout>
-            <Head title="Choose store" />
+            <Head title={t('Choose store')} />
             <div className="mx-auto w-full max-w-md space-y-6 py-10 md:py-16">
                 <div className="space-y-1">
-                    <h1 className="text-2xl font-bold">Choose a store</h1>
+                    <h1 className="text-2xl font-bold">{t('Choose a store')}</h1>
                     <p className="text-sm text-muted-foreground">
-                        Signed in as {auth.user.name}{company ? ` · ${company.name}` : ''}
+                        {t('Signed in as {{name}}', { name: [auth.user.name, company?.name].filter(Boolean).join(' · ') })}
                     </p>
                 </div>
 
@@ -25,7 +26,7 @@ export default function ChooseStore({ stores, currentStoreId, isOwner }) {
                 <div className="divide-y overflow-hidden rounded-lg border bg-background">
                     {stores.length === 0 && (
                         <p className="p-6 text-center text-sm text-muted-foreground">
-                            {isOwner ? 'All your stores are closed.' : 'You are not assigned to any open store. Ask your company owner.'}
+                            {isOwner ? t('All your stores are closed.') : t('You are not assigned to any open store. Ask your company owner.')}
                         </p>
                     )}
                     {stores.map((s) => (
@@ -37,7 +38,7 @@ export default function ChooseStore({ stores, currentStoreId, isOwner }) {
                         >
                             <Store className="h-5 w-5 shrink-0 text-muted-foreground" />
                             <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
-                            {s.id === currentStoreId && <Badge variant="secondary">Current</Badge>}
+                            {s.id === currentStoreId && <Badge variant="secondary">{t('Current')}</Badge>}
                             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                         </button>
                     ))}
@@ -46,11 +47,11 @@ export default function ChooseStore({ stores, currentStoreId, isOwner }) {
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                     {isOwner ? (
                         <Link href={route('company.show')} className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline">
-                            <Settings className="h-4 w-4" />Settings
+                            <Settings className="h-4 w-4" />{t('Settings')}
                         </Link>
                     ) : <span />}
                     <Link href={route('logout')} method="post" as="button" className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground">
-                        <LogOut className="h-4 w-4" />Log out
+                        <LogOut className="h-4 w-4" />{t('Log out')}
                     </Link>
                 </div>
             </div>

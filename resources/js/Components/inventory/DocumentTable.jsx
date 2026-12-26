@@ -16,13 +16,14 @@ import { DOC_TYPES, formatDate, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import DocumentDialog from './DocumentDialog';
 import DeleteDocumentButton from './DeleteDocumentButton';
+import { t } from '@/lib/i18n';
 
 const PAGE_SIZE = 15;
 
 /**
  * List of stock documents with search, a type filter, paging and row actions.
  */
-export default function DocumentTable({ docs, types, deleteRoute, partyLabel = 'Party', showSales = false }) {
+export default function DocumentTable({ docs, types, deleteRoute, partyLabel = t('Party'), showSales = false }) {
     const [query, setQuery] = useState('');
     const [type, setType] = useState('all');
     const [page, setPage] = useState(1);
@@ -50,7 +51,7 @@ export default function DocumentTable({ docs, types, deleteRoute, partyLabel = '
                     <Input
                         value={query}
                         onChange={(e) => { setQuery(e.target.value); setPage(1); }}
-                        placeholder="Search documents…"
+                        placeholder={t('Search documents…')}
                         className="pl-8"
                     />
                 </div>
@@ -66,7 +67,7 @@ export default function DocumentTable({ docs, types, deleteRoute, partyLabel = '
                                     type === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                                 )}
                             >
-                                {value === 'all' ? 'All' : DOC_TYPES[value]?.short || value}
+                                {value === 'all' ? t('All') : DOC_TYPES[value]?.short || value}
                             </button>
                         ))}
                     </div>
@@ -76,12 +77,12 @@ export default function DocumentTable({ docs, types, deleteRoute, partyLabel = '
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead className="pl-4">Document</TableHead>
-                        <TableHead>Date</TableHead>
+                        <TableHead className="pl-4">{t('Document')}</TableHead>
+                        <TableHead>{t('Date')}</TableHead>
                         <TableHead>{partyLabel}</TableHead>
-                        <TableHead className="text-right">Cost (RM)</TableHead>
-                        {showSales && <TableHead className="text-right">Sales (RM)</TableHead>}
-                        <TableHead className="w-32 pr-4 text-right">Actions</TableHead>
+                        <TableHead className="text-right">{t('Cost (RM)')}</TableHead>
+                        {showSales && <TableHead className="text-right">{t('Sales (RM)')}</TableHead>}
+                        <TableHead className="w-32 pr-4 text-right">{t('Actions')}</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -95,12 +96,12 @@ export default function DocumentTable({ docs, types, deleteRoute, partyLabel = '
                             </TableCell>
                             <TableCell className="whitespace-nowrap">{formatDate(doc.stock_doc_date)}</TableCell>
                             <TableCell>
-                                <div>{doc.stock_doc_supplier_name || '—'}</div>
+                                <div>{doc.stock_doc_supplier_name ? t(doc.stock_doc_supplier_name) : '—'}</div>
                                 {doc.stock_doc_supplier_rob_num && (
                                     <div className="text-xs text-muted-foreground">{doc.stock_doc_supplier_rob_num}</div>
                                 )}
                                 {!doc.stock_doc_supplier_rob_num && doc.remarks && (
-                                    <div className="max-w-xs truncate text-xs text-muted-foreground">{doc.remarks}</div>
+                                    <div className="max-w-xs truncate text-xs text-muted-foreground">{t(doc.remarks)}</div>
                                 )}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">{formatMoney(doc.stock_doc_total_cost)}</TableCell>
@@ -113,7 +114,7 @@ export default function DocumentTable({ docs, types, deleteRoute, partyLabel = '
                                 <div className="flex justify-end gap-1">
                                     <DocumentDialog doc={doc} />
                                     <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                        <a href={route('inventory.documents.pdf', doc.id)} aria-label="Download PDF">
+                                        <a href={route('inventory.documents.pdf', doc.id)} aria-label={t('Download PDF')}>
                                             <FileDown />
                                         </a>
                                     </Button>
@@ -125,7 +126,7 @@ export default function DocumentTable({ docs, types, deleteRoute, partyLabel = '
                     {rows.length === 0 && (
                         <TableRow>
                             <TableCell colSpan={colCount} className="py-12 text-center text-muted-foreground">
-                                {docs.length === 0 ? 'No documents yet.' : 'No documents match your search.'}
+                                {docs.length === 0 ? t('No documents yet.') : t('No documents match your search.')}
                             </TableCell>
                         </TableRow>
                     )}
@@ -134,15 +135,15 @@ export default function DocumentTable({ docs, types, deleteRoute, partyLabel = '
 
             <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
                 <span>
-                    {filtered.length} of {docs.length} documents
+                    {t('{{shown}} of {{total}} documents', { shown: filtered.length, total: docs.length })}
                 </span>
                 {pageCount > 1 && (
                     <div className="flex items-center gap-2">
-                        <Button variant="outline" size="icon" className="h-8 w-8" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} aria-label="Previous page">
+                        <Button variant="outline" size="icon" className="h-8 w-8" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} aria-label={t('Previous page')}>
                             <ChevronLeft />
                         </Button>
                         <span className="tabular-nums">{currentPage} / {pageCount}</span>
-                        <Button variant="outline" size="icon" className="h-8 w-8" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} aria-label="Next page">
+                        <Button variant="outline" size="icon" className="h-8 w-8" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} aria-label={t('Next page')}>
                             <ChevronRight />
                         </Button>
                     </div>

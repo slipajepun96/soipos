@@ -29,7 +29,7 @@ class CompanyStaffController extends Controller
             $user->stores()->sync($data['role'] === 'owner' ? [] : ($data['store_ids'] ?? []));
         });
 
-        return back()->with(['type' => 'success', 'message' => "{$data['email']} added. Give them the password you set, and print their code to open the POS."]);
+        return back()->with(['type' => 'success', 'message' => __(':email added. Give them the password you set, and print their code to open the POS.', ['email' => $data['email']])]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
@@ -53,7 +53,7 @@ class CompanyStaffController extends Controller
             $user->stores()->sync($user->role === 'owner' ? [] : ($data['store_ids'] ?? []));
         });
 
-        return back()->with(['type' => 'success', 'message' => "{$user->name} saved."]);
+        return back()->with(['type' => 'success', 'message' => __(':name saved.', ['name' => $user->name])]);
     }
 
     /** Lost or copied card: a new code; the old one stops working at once. */
@@ -62,7 +62,7 @@ class CompanyStaffController extends Controller
         abort_unless($user->company_id === $request->user()->company_id, 404);
         $user->forceFill(['access_code' => User::newAccessCode()])->save();
 
-        return back()->with(['type' => 'success', 'message' => "{$user->name} has a new code. Print it; the old one no longer works."]);
+        return back()->with(['type' => 'success', 'message' => __(':name has a new code. Print it; the old one no longer works.', ['name' => $user->name])]);
     }
 
     public function destroy(Request $request, User $user): RedirectResponse
@@ -70,11 +70,11 @@ class CompanyStaffController extends Controller
         $company = $request->user()->company()->firstOrFail();
         abort_unless($user->company_id === $company->id, 404);
         if ($request->user()->is($user) || $user->id === $company->owner_id) {
-            return back()->with(['type' => 'error', 'message' => 'The account holder cannot be removed.']);
+            return back()->with(['type' => 'error', 'message' => __('The account holder cannot be removed.')]);
         }
         $user->delete();
 
-        return back()->with(['type' => 'success', 'message' => "{$user->name} removed."]);
+        return back()->with(['type' => 'success', 'message' => __(':name removed.', ['name' => $user->name])]);
     }
 
     private function validated(Request $request, Company $company, ?User $user = null): array
@@ -90,7 +90,7 @@ class CompanyStaffController extends Controller
             'store_ids' => ['array'],
             'store_ids.*' => ['string', Rule::exists('stores', 'id')->where('company_id', $company->id)],
         ], [
-            'email.unique' => 'This email already has a SoiPOS account (in this or another company).',
+            'email.unique' => __('This email already has a SoiPOS account (in this or another company).'),
         ], [
             'store_ids.*' => 'store',
         ]);

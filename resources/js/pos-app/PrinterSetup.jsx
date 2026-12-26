@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from '@/lib/utils';
 import { findPrinters, openBluetoothSettings, printFile, printerError, setPrinter, usePrinter } from './printer';
 import { testPage } from './receipt';
+import { t } from '@/lib/i18n';
 
 const isAndroid = Capacitor.getPlatform() === 'android';
 const PAPERS = [58, 80];
@@ -20,13 +21,13 @@ export function PrinterChoice({ className }) {
         <>
             <button type="button" onClick={() => setOpen(true)} className={cn('inline-flex min-w-0 items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground', className)}>
                 <Bluetooth className="h-4 w-4 shrink-0" />
-                <span className="truncate underline underline-offset-4">{printer ? `${printer.name} · ${printer.paper} mm` : 'Set up Bluetooth printer'}</span>
+                <span className="truncate underline underline-offset-4">{printer ? t('{{name}} · {{paper}} mm', { name: printer.name, paper: printer.paper }) : t('Set up Bluetooth printer')}</span>
             </button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Bluetooth printer</DialogTitle>
-                        <DialogDescription>Cash sales then print straight away on this device.</DialogDescription>
+                        <DialogTitle>{t('Bluetooth printer')}</DialogTitle>
+                        <DialogDescription>{t('Cash sales then print straight away on this device.')}</DialogDescription>
                     </DialogHeader>
                     <Setup printer={printer} />
                 </DialogContent>
@@ -48,7 +49,7 @@ function Setup({ printer }) {
     const search = () => run('search', async () => setDevices(await findPrinters()));
     const test = () => run('test', async () => {
         await printFile(await testPage(printer), printer);
-        toast.success('Test sent to the printer');
+        toast.success(t('Test sent to the printer'));
     });
 
     return (
@@ -58,10 +59,10 @@ function Setup({ printer }) {
                     <div className="flex items-center gap-3">
                         <Printer className="h-5 w-5 shrink-0" />
                         <p className="min-w-0 flex-1 truncate font-medium">{printer.name}</p>
-                        <button type="button" onClick={() => setPrinter(null)} className="text-sm text-muted-foreground underline underline-offset-4">Remove</button>
+                        <button type="button" onClick={() => setPrinter(null)} className="text-sm text-muted-foreground underline underline-offset-4">{t('Remove')}</button>
                     </div>
-                    <div className="space-y-2" role="group" aria-label="Paper width">
-                        <p className="text-sm text-muted-foreground">Paper width</p>
+                    <div className="space-y-2" role="group" aria-label={t('Paper width')}>
+                        <p className="text-sm text-muted-foreground">{t('Paper width')}</p>
                         <div className="grid grid-cols-2 gap-2">
                             {PAPERS.map((paper) => (
                                 <Button key={paper} type="button" variant={printer.paper === paper ? 'default' : 'outline'} aria-pressed={printer.paper === paper} onClick={() => setPrinter({ ...printer, paper })}>{paper} mm</Button>
@@ -69,7 +70,7 @@ function Setup({ printer }) {
                         </div>
                     </div>
                     <Button type="button" variant="outline" className="w-full" disabled={Boolean(busy)} onClick={test}>
-                        {busy === 'test' ? <Loader2 className="animate-spin" /> : <Printer />}Print a test
+                        {busy === 'test' ? <Loader2 className="animate-spin" /> : <Printer />}{t('Print a test')}
                     </Button>
                 </div>
             )}
@@ -88,14 +89,14 @@ function Setup({ printer }) {
                     ))}
                 </ul>
             )}
-            {devices?.length === 0 && <p className="text-sm text-muted-foreground">{isAndroid ? 'No paired devices yet. Pair the printer in Bluetooth settings first.' : 'No printer found. Turn it on and hold it near this device. iPhone and iPad need a Bluetooth LE (BLE) printer.'}</p>}
+            {devices?.length === 0 && <p className="text-sm text-muted-foreground">{isAndroid ? t('No paired devices yet. Pair the printer in Bluetooth settings first.') : t('No printer found. Turn it on and hold it near this device. iPhone and iPad need a Bluetooth LE (BLE) printer.')}</p>}
 
             <div className="grid gap-2">
                 <Button type="button" variant={printer ? 'outline' : 'default'} disabled={Boolean(busy)} onClick={search}>
                     {busy === 'search' ? <Loader2 className="animate-spin" /> : <Search />}
-                    {busy === 'search' ? 'Searching…' : isAndroid ? 'Show paired printers' : 'Search for printers'}
+                    {busy === 'search' ? t('Searching…') : isAndroid ? t('Show paired printers') : t('Search for printers')}
                 </Button>
-                {isAndroid && <Button type="button" variant="outline" onClick={openBluetoothSettings}><Bluetooth />Bluetooth settings</Button>}
+                {isAndroid && <Button type="button" variant="outline" onClick={openBluetoothSettings}><Bluetooth />{t('Bluetooth settings')}</Button>}
             </div>
         </div>
     );

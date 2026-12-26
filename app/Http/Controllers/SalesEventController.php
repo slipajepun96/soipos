@@ -66,7 +66,7 @@ class SalesEventController extends Controller
             return $event;
         });
 
-        return back()->with(['type' => 'success', 'message' => "Event \"{$event->name}\" created. Select it on the POS to tag sales."]);
+        return back()->with(['type' => 'success', 'message' => __('Event ":name" created. Select it on the POS to tag sales.', ['name' => $event->name])]);
     }
 
     public function update(Request $request, SalesEvent $event): RedirectResponse
@@ -78,7 +78,7 @@ class SalesEventController extends Controller
             JointEventController::syncPartners($event, $request->input('partner_store_ids', []));
         });
 
-        return back()->with(['type' => 'success', 'message' => 'Event updated.']);
+        return back()->with(['type' => 'success', 'message' => __('Event updated.')]);
     }
 
     public function toggle(SalesEvent $event): RedirectResponse
@@ -90,8 +90,8 @@ class SalesEventController extends Controller
         return back()->with([
             'type' => 'success',
             'message' => $event->status === 'closed'
-                ? "\"{$event->name}\" closed. It no longer appears on the POS."
-                : "\"{$event->name}\" reopened.",
+                ? __('":name" closed. It no longer appears on the POS.', ['name' => $event->name])
+                : __('":name" reopened.', ['name' => $event->name]),
         ]);
     }
 
@@ -99,14 +99,14 @@ class SalesEventController extends Controller
     {
         $this->ensureNotPartnerCopy($event);
         if ($event->partners()->exists()) {
-            throw ValidationException::withMessages(['delete' => 'Remove the partner stores first, or close the event instead.']);
+            throw ValidationException::withMessages(['delete' => __('Remove the partner stores first, or close the event instead.')]);
         }
         if (Sale::where('sales_event_id', $event->id)->exists()) {
-            throw ValidationException::withMessages(['delete' => 'This event has sales. Close it instead of deleting.']);
+            throw ValidationException::withMessages(['delete' => __('This event has sales. Close it instead of deleting.')]);
         }
         $event->delete();
 
-        return redirect()->route('sales.events.index')->with(['type' => 'success', 'message' => 'Event deleted.']);
+        return redirect()->route('sales.events.index')->with(['type' => 'success', 'message' => __('Event deleted.')]);
     }
 
     public function show(SalesEvent $event)
@@ -129,7 +129,7 @@ class SalesEventController extends Controller
     private function ensureNotPartnerCopy(SalesEvent $event): void
     {
         if (SalesEventPartner::forPartnerEvent($event->id)) {
-            throw ValidationException::withMessages(['event' => 'This joint event is managed by the host store.']);
+            throw ValidationException::withMessages(['event' => __('This joint event is managed by the host store.')]);
         }
     }
 

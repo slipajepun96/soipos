@@ -37,7 +37,7 @@ class Company extends Model
 
     protected $fillable = ['name', 'business_type', 'plan', 'owner_id', 'is_free', 'is_suspended', 'suspended_reason', 'trial_ends_at', 'paid_until', 'setup_completed_at', 'admin_notes', 'tax_settings', 'logo', 'chip_enabled', 'chip_settings'];
 
-    protected $hidden = ['chip_settings'];
+    protected $hidden = ['chip_settings', 'stripe_customer_id', 'stripe_payment_method_id', 'stripe_card'];
 
     protected $casts = [
         'is_free' => 'boolean',
@@ -159,6 +159,12 @@ class Company extends Model
         return $this->stores()->where('is_active', true)->count();
     }
 
+    /** Open stores that pay for QR ordering. */
+    public function qrOrderingCount(): int
+    {
+        return $this->stores()->where('is_active', true)->where('qr_ordering', true)->where('qr_ordering_free', false)->count();
+    }
+
     /** What the company pays per month right now. */
     public function monthlyPrice(?int $storeCount = null): float
     {
@@ -168,7 +174,8 @@ class Company extends Model
         $storeCount ??= $this->activeStoreCount();
 
         return round(PlatformSetting::number('base_price')
-            + PlatformSetting::number('extra_store_price') * max(0, $storeCount - 1), 2);
+            + PlatformSetting::number('extra_store_price') * max(0, $storeCount - 1)
+            + PlatformSetting::number('qr_ordering_price') * $this->qrOrderingCount(), 2);
     }
 
     /** Lines of the monthly Business bill (also for an Essential company about to upgrade). */
@@ -180,6 +187,12 @@ class Company extends Model
         $lines = [['label' => 'SoiPOS Business, monthly', 'quantity' => 1, 'unit_price' => $base, 'amount' => round($base, 2)]];
         if ($storeCount > 1 && $extra > 0) {
             $lines[] = ['label' => 'Additional store', 'quantity' => $storeCount - 1, 'unit_price' => $extra, 'amount' => round($extra * ($storeCount - 1), 2)];
+        }
+
+        $qr = $this->qrOrderingCount();
+        $qrPrice = PlatformSetting::number('qr_ordering_price');
+        if ($qr > 0 && $qrPrice > 0) {
+            $lines[] = ['label' => 'QR Ordering', 'quantity' => $qr, 'unit_price' => $qrPrice, 'amount' => round($qrPrice * $qr, 2)];
         }
 
         return $lines;

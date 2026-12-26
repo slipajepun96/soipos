@@ -6,6 +6,7 @@ import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { Button } from '@/Components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { accessCards, printCards } from '@/lib/accessCard';
+import { t } from '@/lib/i18n';
 
 /** Code cards of one or more members: preview and print; one member's code can be replaced. */
 export default function AccessCodeDialog({ members, companyName, onClose }) {
@@ -19,15 +20,15 @@ export default function AccessCodeDialog({ members, companyName, onClose }) {
         let current = true;
         setCards(null);
         accessCards(members, companyName).then((c) => current && setCards(c))
-            .catch(() => current && toast.error('Could not make the codes', { description: 'Refresh the page and try again.' }));
+            .catch(() => current && toast.error(t('Could not make the codes'), { description: t('Refresh the page and try again.') }));
         return () => { current = false; };
     }, [codes, companyName]);
 
     if (!members) return null;
 
-    const print = () => { if (!printCards(cards)) toast.error('Printing was blocked', { description: 'Allow pop-ups for this site, then try again.' }); };
+    const print = () => { if (!printCards(cards)) toast.error(t('Printing was blocked'), { description: t('Allow pop-ups for this site, then try again.') }); };
     const renew = async () => {
-        if (!(await confirmDialog({ title: `Make a new code for ${one.name}?`, description: 'Their old card stops working at once.', confirmLabel: 'Make new code' }))) return;
+        if (!(await confirmDialog({ title: t('Make a new code for {{name}}?', { name: one.name }), description: t('Their old card stops working at once.'), confirmLabel: t('Make new code') }))) return;
         router.post(route('company.staff.code', one.id), {}, {
             preserveScroll: true, preserveState: true, onStart: () => setBusy(true), onFinish: () => setBusy(false),
         });
@@ -37,17 +38,17 @@ export default function AccessCodeDialog({ members, companyName, onClose }) {
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>{one ? `${one.name}'s code` : 'Codes for all members'}</DialogTitle>
+                    <DialogTitle>{one ? t("{{name}}'s code", { name: one.name }) : t('Codes for all members')}</DialogTitle>
                     <DialogDescription>
-                        It opens the POS{!one || one.role !== 'cashier' ? ', and approves voids for managers and owners' : ''}. Keep it private, like a key.
+                        {!one || one.role !== 'cashier' ? t('It opens the POS, and approves voids for managers and owners. Keep it private, like a key.') : t('It opens the POS. Keep it private, like a key.')}
                     </DialogDescription>
                 </DialogHeader>
                 {cards ? (
                     <div className="flex flex-col items-center gap-3 overflow-x-auto" dangerouslySetInnerHTML={{ __html: cards.join('') }} />
-                ) : <Loader2 className="mx-auto my-12 h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+                ) : <Loader2 className="mx-auto my-12 h-5 w-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
                 <DialogFooter className="gap-2 sm:justify-between">
-                    {one ? <Button variant="ghost" onClick={renew} disabled={busy}><RefreshCw />New code</Button> : <span />}
-                    <Button onClick={print} disabled={!cards || busy}><Printer />Print</Button>
+                    {one ? <Button variant="ghost" onClick={renew} disabled={busy}><RefreshCw />{t('New code')}</Button> : <span />}
+                    <Button onClick={print} disabled={!cards || busy}><Printer />{t('Print')}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

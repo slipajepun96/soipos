@@ -1,6 +1,7 @@
 import { isNativeApp, openBlob } from '@/lib/native';
 import { roleLabel } from '@/lib/roles';
 import { toast } from 'sonner';
+import { t } from '@/lib/i18n';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -69,7 +70,7 @@ async function openCardsPicture(cards) {
 /** Open a print page with the cards. Call it straight from a click, or the browser blocks the window. */
 export function printCards(cards) {
     if (isNativeApp) {
-        openCardsPicture(cards).catch((e) => toast.error('Could not open the cards', { description: e?.message }));
+        openCardsPicture(cards).catch((e) => toast.error(t('Could not open the cards'), { description: e?.message }));
         return true;
     }
     const page = window.open('', '_blank');

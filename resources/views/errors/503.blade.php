@@ -42,6 +42,16 @@
             <button type="button" onclick="openAgain()">{{ $button }}</button>
         </main>
         <script>
+            // Written once when the update starts, so the browser picks the language.
+            if ((navigator.languages || [navigator.language]).find(function (l) { return /^(ms|en)/i.test(l); })?.toLowerCase().startsWith('ms')) {
+                document.documentElement.lang = 'ms';
+                document.title = 'Kami akan kembali sebentar lagi - SoiPOS';
+                document.querySelector('h1').textContent = 'Kami akan kembali sebentar lagi';
+                document.querySelector('main p').textContent = 'SoiPOS sedang dikemas kini. Biasanya mengambil masa beberapa minit.';
+                document.querySelector('.note').textContent = 'Halaman ini dibuka semula sendiri apabila kemas kini selesai.';
+                document.querySelector('button').textContent = 'Cuba lagi';
+            }
+
             // Opens the same address again, without sending a form a second time.
             function openAgain() { window.location.replace(window.location.href.split('#')[0]); }
             setInterval(function () {

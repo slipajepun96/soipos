@@ -8,6 +8,7 @@ import {
     DialogTrigger,
 } from '@/Components/ui/dialog';
 import { useForm } from '@inertiajs/react';
+import { t } from '@/lib/i18n';
 
 export default function DeleteProductCategories({ product_category }) {
     const { data, setData, post, processing, reset } = useForm({
@@ -49,22 +50,22 @@ export default function DeleteProductCategories({ product_category }) {
     return (
         <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
             <DialogTrigger asChild>
-                <PrimaryButton variant="outline">Delete</PrimaryButton>
+                <PrimaryButton variant="outline">{t('Delete')}</PrimaryButton>
             </DialogTrigger>
             <DialogContent className="max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Delete Product Category?</DialogTitle>
+                    <DialogTitle>{t('Delete Product Category?')}</DialogTitle>
                 </DialogHeader>
                 <div className="items-center space-y-2">
                     <div className="grid flex-1 gap-2">
                         <div>{data.product_categories_name}</div>
                         <div className="rounded-sm border bg-muted p-3 text-base text-foreground">
-                            Deleting this category can affect products linked to it.
+                            {t('Deleting this category can affect products linked to it.')}
                         </div>
                     </div>
                     <form onSubmit={handleDelete} className="flex gap-2">
                         <PrimaryButton disabled={processing} className="bg-destructive hover:bg-destructive/90">
-                            Delete
+                            {t('Delete')}
                         </PrimaryButton>
                     </form>
                 </div>

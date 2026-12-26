@@ -1,7 +1,9 @@
+import { t } from '@/lib/i18n';
+
 export const ROLES = [
-    { value: 'cashier', label: 'Cashier', hint: 'POS only' },
-    { value: 'manager', label: 'Store manager', hint: 'Every page of their stores, and approves voids' },
-    { value: 'owner', label: 'Admin / Owner', hint: 'All stores, members and billing' },
+    { value: 'cashier', label: t('Cashier'), hint: t('POS only') },
+    { value: 'manager', label: t('Store manager'), hint: t('Every page of their stores, and approves voids') },
+    { value: 'owner', label: t('Admin / Owner'), hint: t('All stores, members and billing') },
 ];
 
 export const roleLabel = (role) => ROLES.find((r) => r.value === role)?.label ?? role;

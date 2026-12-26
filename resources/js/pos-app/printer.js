@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { registerPlugin } from '@capacitor/core';
 import { DOTS_PER_MM, escpos } from './escpos';
 import { toDataUrl } from './store';
+import { t } from '@/lib/i18n';
 
 /**
  * The Bluetooth receipt printer of this device: ios/App/App/ReceiptPrinterPlugin.swift and
@@ -34,13 +35,13 @@ export async function findPrinters() {
 export const openBluetoothSettings = () => ReceiptPrinter.openSettings();
 
 const HELP = {
-    off: 'Turn on Bluetooth, then try again.',
-    denied: "Allow Bluetooth for SoiPOS in the phone's settings.",
-    missing: 'Check that the printer is on, near this device, and not in use by another phone.',
-    unsupported: 'Choose another printer.',
-    busy: 'Wait until the last receipt is printed.',
+    off: t('Turn on Bluetooth, then try again.'),
+    denied: t("Allow Bluetooth for SoiPOS in the phone's settings."),
+    missing: t('Check that the printer is on, near this device, and not in use by another phone.'),
+    unsupported: t('Choose another printer.'),
+    busy: t('Wait until the last receipt is printed.'),
 };
-export const printerError = (error) => [error.message, HELP[error.code]].filter(Boolean).join('. ').replace('..', '.');
+export const printerError = (error) => [t(error.message), HELP[error.code]].filter(Boolean).join('. ').replace('..', '.');
 
 /** file: a PDF or a picture. */
 export async function printFile(file, to = printer) {

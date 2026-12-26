@@ -1,0 +1,5 @@
+/* The permission questions of iOS in Malay. The English ones are in Info.plist. */
+"NSBluetoothAlwaysUsageDescription" = "SoiPOS menggunakan Bluetooth untuk mencetak jualan tunai pada pencetak resit anda.";
+"NSCameraUsageDescription" = "SoiPOS menggunakan kamera untuk mengimbas kod bar produk dan kod ahli, serta mengambil gambar slip bayaran.";
+"NSFaceIDUsageDescription" = "SoiPOS menggunakan Face ID untuk membuka POS atas nama anda, tanpa perlu mengimbas kad anda.";
+"NSPhotoLibraryUsageDescription" = "SoiPOS membolehkan anda memilih gambar produk dan slip bayaran daripada foto anda.";

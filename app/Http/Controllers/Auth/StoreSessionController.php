@@ -27,7 +27,7 @@ class StoreSessionController extends Controller
             return redirect()->intended(route('dashboard'));
         }
         if ($stores->isEmpty() && $user->isOwner()) {
-            return redirect()->route('company.show')->with(['type' => 'error', 'message' => 'All your stores are closed. Reopen or add a store to continue.']);
+            return redirect()->route('company.show')->with(['type' => 'error', 'message' => __('All your stores are closed. Reopen or add a store to continue.')]);
         }
 
         return redirect()->route('store.choose');
@@ -55,10 +55,10 @@ class StoreSessionController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $request->validate(['store_id' => ['required', 'string']], ['store_id.required' => 'Select a store.']);
+        $request->validate(['store_id' => ['required', 'string']], ['store_id.required' => __('Select a store.')]);
         $user = $request->user();
         if (! $user->canUseStore($request->input('store_id'))) {
-            return back()->withErrors(['store_id' => 'You cannot use that store.']);
+            return back()->withErrors(['store_id' => __('You cannot use that store.')]);
         }
 
         $request->session()->put('store_id', $request->input('store_id'));

@@ -69,7 +69,7 @@ class PreorderSessionController extends Controller
 
         return redirect()->route('preorders.show', $session)->with([
             'type' => 'success',
-            'message' => 'Pre-order session created. Share the public link with your customers.',
+            'message' => __('Pre-order session created. Share the public link with your customers.'),
         ]);
     }
 
@@ -87,7 +87,7 @@ class PreorderSessionController extends Controller
             $this->syncItems($session, $validated['items']);
         });
 
-        return redirect()->route('preorders.show', $session)->with(['type' => 'success', 'message' => 'Pre-order session saved.']);
+        return redirect()->route('preorders.show', $session)->with(['type' => 'success', 'message' => __('Pre-order session saved.')]);
     }
 
     /** Orders and packing summary for one session. */
@@ -128,8 +128,8 @@ class PreorderSessionController extends Controller
         return back()->with([
             'type' => 'success',
             'message' => $session->status === 'open'
-                ? 'Form reopened. Customers can order again.'
-                : 'Form closed. Customers can no longer order.',
+                ? __('Form reopened. Customers can order again.')
+                : __('Form closed. Customers can no longer order.'),
         ]);
     }
 
@@ -137,13 +137,13 @@ class PreorderSessionController extends Controller
     {
         $session->update(['public_token' => PreorderSession::newToken()]);
 
-        return back()->with(['type' => 'success', 'message' => 'New link created. The old link no longer works.']);
+        return back()->with(['type' => 'success', 'message' => __('New link created. The old link no longer works.')]);
     }
 
     public function destroy(PreorderSession $session): RedirectResponse
     {
         if ($session->orders()->exists()) {
-            return back()->with(['type' => 'error', 'message' => 'This session has orders, so it cannot be deleted. Close it instead.']);
+            return back()->with(['type' => 'error', 'message' => __('This session has orders, so it cannot be deleted. Close it instead.')]);
         }
 
         DB::transaction(function () use ($session) {
@@ -151,18 +151,18 @@ class PreorderSessionController extends Controller
             $session->delete();
         });
 
-        return redirect()->route('preorders.index')->with(['type' => 'success', 'message' => 'Pre-order session deleted.']);
+        return redirect()->route('preorders.index')->with(['type' => 'success', 'message' => __('Pre-order session deleted.')]);
     }
 
     public function cancelOrder(Request $request, Preorder $order): RedirectResponse
     {
         $validated = $request->validate(['reason' => ['nullable', 'string', 'max:255']]);
         if ($order->status !== 'pending') {
-            throw ValidationException::withMessages(['reason' => "Only pending orders can be cancelled."]);
+            throw ValidationException::withMessages(['reason' => __("Only pending orders can be cancelled.")]);
         }
         $order->update(['status' => 'cancelled', 'cancel_reason' => $validated['reason'] ?? null]);
 
-        return back()->with(['type' => 'success', 'message' => "Order {$order->order_no} cancelled."]);
+        return back()->with(['type' => 'success', 'message' => __('Order :order_no cancelled.', ['order_no' => $order->order_no])]);
     }
 
     public function restoreOrder(Preorder $order): RedirectResponse
@@ -172,7 +172,7 @@ class PreorderSessionController extends Controller
         }
         $order->update(['status' => 'pending', 'cancel_reason' => null]);
 
-        return back()->with(['type' => 'success', 'message' => "Order {$order->order_no} restored."]);
+        return back()->with(['type' => 'success', 'message' => __('Order :order_no restored.', ['order_no' => $order->order_no])]);
     }
 
     /** Order slips for packing: ?ids=a,b for chosen orders, otherwise every pending order. */
@@ -242,12 +242,12 @@ class PreorderSessionController extends Controller
             'items.*.max_per_order' => ['nullable', 'integer', 'min:1'],
             'items.*.quota' => ['nullable', 'integer', 'min:0'],
         ], [
-            'items.required' => 'Add at least one item customers can order.',
+            'items.required' => __('Add at least one item customers can order.'),
         ], [
-            'items.*.product_id' => 'product',
-            'items.*.label' => 'item name',
-            'items.*.unit_quantity' => 'units per item',
-            'items.*.max_per_order' => 'max per order',
+            'items.*.product_id' => __('product'),
+            'items.*.label' => __('item name'),
+            'items.*.unit_quantity' => __('units per item'),
+            'items.*.max_per_order' => __('max per order'),
         ]);
     }
 
@@ -293,7 +293,7 @@ class PreorderSessionController extends Controller
         $ordered = $this->preorders->orderedUnits($session);
         if ($blocked = $removed->first(fn ($id) => ($ordered[$id] ?? 0) > 0)) {
             throw ValidationException::withMessages([
-                'items' => "\"{$existing[$blocked]->label}\" already has orders, so it cannot be removed. Set its quota to 0 to stop new orders.",
+                'items' => __('":label" already has orders, so it cannot be removed. Set its quota to 0 to stop new orders.', ['label' => $existing[$blocked]->label]),
             ]);
         }
 

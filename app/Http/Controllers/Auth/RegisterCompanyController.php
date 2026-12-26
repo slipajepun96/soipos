@@ -49,10 +49,10 @@ class RegisterCompanyController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
             'accept_terms' => ['accepted'],
         ], [
-            'company_name.required' => 'Enter your company or business name.',
-            'store_name.required' => 'Enter a name for your first store.',
-            'email.unique' => 'This email already has an account. Log in instead.',
-            'accept_terms.accepted' => 'Agree to the subscription terms to continue.',
+            'company_name.required' => __('Enter your company or business name.'),
+            'store_name.required' => __('Enter a name for your first store.'),
+            'email.unique' => __('This email already has an account. Log in instead.'),
+            'accept_terms.accepted' => __('Agree to the subscription terms to continue.'),
         ]);
 
         [$company, $store, $user] = $billing->signUp(trim($data['company_name']), trim($data['store_name']), [
@@ -64,10 +64,12 @@ class RegisterCompanyController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         $request->session()->put('store_id', $store->id);
-        $user->forceFill(['last_store_id' => $store->id])->save();
+        $user->forceFill(['last_store_id' => $store->id, 'locale' => app()->getLocale()])->save();
 
-        $trial = $company->trial_ends_at?->format('j M Y');
+        $trial = $company->trial_ends_at?->translatedFormat('j M Y');
 
-        return redirect()->route('onboarding.show')->with(['type' => 'success', 'message' => "Welcome to SoiPOS! {$company->name} is ready".($trial ? ", free until {$trial}." : '.')]);
+        return redirect()->route('onboarding.show')->with(['type' => 'success', 'message' => $trial
+            ? __('Welcome to SoiPOS! :name is ready, free until :date.', ['name' => $company->name, 'date' => $trial])
+            : __('Welcome to SoiPOS! :name is ready.', ['name' => $company->name])]);
     }
 }

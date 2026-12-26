@@ -21,8 +21,13 @@ class AuthenticatePosDevice
     {
         $device = PosDevice::findByToken($request->bearerToken());
         $user = $device ? User::find($device->user_id) : null;
+        if ($device && $request->routeIs('api.pos.close')) { // logging out also works when the store is closed
+            $request->attributes->set('pos_device', $device);
+
+            return $next($request);
+        }
         if (! $user?->canUseStore($device->store_id)) {
-            return response()->json(['message' => 'You are signed out. Sign in again.'], 401);
+            return response()->json(['message' => __('You are signed out. Sign in again.')], 401);
         }
 
         Auth::setUser($user);

@@ -2,6 +2,7 @@
 
 namespace App\Billing;
 
+use App\Models\Company;
 use App\Models\SubscriptionInvoice;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -9,27 +10,29 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * How companies pay their subscription bills. Chosen with BILLING_GATEWAY in .env
  * (config/billing.php). Bookkeeping stays in BillingService; a gateway only collects money
- * and reports it back by calling BillingService::markPaid().
- *
- * Adding Stripe later:
- *  1. composer require stripe/stripe-php, set STRIPE_KEY / STRIPE_SECRET / STRIPE_WEBHOOK_SECRET.
- *  2. StripeGateway::payUrl() creates a Checkout Session for the bill (amount in sen, currency myr,
- *     metadata.invoice_id = bill id, customer = companies.stripe_customer_id) and returns its url.
- *  3. StripeGateway::handleWebhook() verifies the signature and, on checkout.session.completed,
- *     calls markPaid($invoice, 'stripe', $session->payment_intent) and saves gateway_reference.
- *  4. Register it in config/billing.php and set BILLING_GATEWAY=stripe. The webhook route
- *     (POST /billing/webhook) is already wired to the active gateway.
+ * and reports it back by calling BillingService::markPaid(). Bank transfer always stays possible.
  */
 interface PaymentGateway
 {
     /** Short name stored on paid bills (payment_method), e.g. "manual" or "stripe". */
     public function name(): string;
 
-    /**
-     * Where the customer pays this bill online, or null when they pay offline
-     * (bank transfer: the subscription page shows the bank details and a proof upload).
-     */
-    public function payUrl(SubscriptionInvoice $invoice): ?string;
+    /** Bills can be paid online now. */
+    public function isOnline(): bool;
+
+    /** The smallest bill that can be paid online. */
+    public function minimum(): float;
+
+    /** Opens a payment page for the bill and returns its address. With $saveCard, a card then pays later bills by itself. */
+    public function payUrl(SubscriptionInvoice $invoice, bool $saveCard): string;
+
+    /** The customer came back from the payment page. Returns the bill once it is paid. */
+    public function confirm(string $checkoutId): ?SubscriptionInvoice;
+
+    /** Pays the bill with the company's saved card. Returns whether it is paid. */
+    public function chargeSavedCard(SubscriptionInvoice $invoice): bool;
+
+    public function forgetCard(Company $company): void;
 
     /** Payment notifications from the provider. */
     public function handleWebhook(Request $request): Response;

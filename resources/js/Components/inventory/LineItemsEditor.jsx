@@ -14,6 +14,7 @@ import { formatMoney, formatQty, formatUnits, isWeighed } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import ProductCombobox from './ProductCombobox';
 import DatePicker from './DatePicker';
+import { t } from '@/lib/i18n';
 
 let nextKey = 1;
 export const emptyLine = () => ({
@@ -59,15 +60,15 @@ export default function LineItemsEditor({
     const totalSales = lines.reduce((sum, l) => sum + Number(l.quantity || 0) * Number(l.sales_unit_price || 0), 0);
 
     const headers = [
-        { label: 'Product', className: 'min-w-64' },
-        ...(mode === 'out' || mode === 'count' ? [{ label: 'On hand', className: 'text-right w-28' }] : []),
+        { label: t('Product'), className: 'min-w-64' },
+        ...(mode === 'out' || mode === 'count' ? [{ label: t('On hand'), className: 'text-right w-28' }] : []),
         ...(mode === 'count'
-            ? [{ label: 'Counted', className: 'w-36' }, { label: 'Difference', className: 'text-right w-28' }]
-            : [{ label: 'Quantity', className: 'w-32' }]),
-        ...(mode === 'in' ? [{ label: 'Unit cost (RM)', className: 'w-36' }] : []),
-        ...(showSalesPrice ? [{ label: 'Unit price (RM)', className: 'w-36' }] : []),
-        ...(showExpiry ? [{ label: 'Expiry date', className: 'w-44' }] : []),
-        ...(mode === 'in' || showSalesPrice ? [{ label: 'Amount (RM)', className: 'text-right w-32' }] : []),
+            ? [{ label: t('Counted'), className: 'w-36' }, { label: t('Difference'), className: 'text-right w-28' }]
+            : [{ label: t('Quantity'), className: 'w-32' }]),
+        ...(mode === 'in' ? [{ label: t('Unit cost (RM)'), className: 'w-36' }] : []),
+        ...(showSalesPrice ? [{ label: t('Unit price (RM)'), className: 'w-36' }] : []),
+        ...(showExpiry ? [{ label: t('Expiry date'), className: 'w-44' }] : []),
+        ...(mode === 'in' || showSalesPrice ? [{ label: t('Amount (RM)'), className: 'text-right w-32' }] : []),
         { label: '', className: 'w-12' },
     ];
 
@@ -140,7 +141,7 @@ export default function LineItemsEditor({
                                                 aria-invalid={overdrawn || undefined}
                                                 className={cn(overdrawn && 'border-destructive focus-visible:ring-destructive')}
                                             />
-                                            {overdrawn && <FieldError message={`Only ${formatUnits(onHand, product)} on hand`} />}
+                                            {overdrawn && <FieldError message={t('Only {{onHand}} on hand', { onHand: formatUnits(onHand, product) })} />}
                                             <FieldError message={err(line.key, 'quantity')} />
                                         </TableCell>
                                     )}
@@ -174,7 +175,7 @@ export default function LineItemsEditor({
                                             <DatePicker
                                                 value={line.expiry_date}
                                                 onChange={(value) => update(line.key, { expiry_date: value })}
-                                                placeholder="Optional"
+                                                placeholder={t('Optional')}
                                             />
                                             <FieldError message={err(line.key, 'expiry_date')} />
                                         </TableCell>
@@ -191,7 +192,7 @@ export default function LineItemsEditor({
                                             type="button" variant="ghost" size="icon"
                                             className="text-muted-foreground hover:text-destructive"
                                             onClick={() => remove(line.key)}
-                                            aria-label="Remove line"
+                                            aria-label={t('Remove line')}
                                         >
                                             <Trash2 />
                                         </Button>
@@ -203,7 +204,7 @@ export default function LineItemsEditor({
                     {(mode === 'in' || showSalesPrice) && (
                         <TableFooter>
                             <TableRow>
-                                <TableCell colSpan={headers.length - 2} className="text-right">Total</TableCell>
+                                <TableCell colSpan={headers.length - 2} className="text-right">{t('Total')}</TableCell>
                                 <TableCell className="text-right font-semibold tabular-nums">
                                     RM {formatMoney(mode === 'in' ? totalCost : totalSales)}
                                 </TableCell>
@@ -217,10 +218,10 @@ export default function LineItemsEditor({
             <div className="flex items-center justify-between">
                 <Button type="button" variant="outline" size="sm" onClick={add}>
                     <Plus />
-                    Add line
+                    {t('Add line')}
                 </Button>
                 <span className="text-sm text-muted-foreground">
-                    {lines.filter((l) => l.product_id).length} product(s)
+                    {t('{{length}} product(s)', { length: lines.filter((l) => l.product_id).length })}
                 </span>
             </div>
             <FieldError message={errors.items} />

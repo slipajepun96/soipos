@@ -3,6 +3,7 @@ import { Button } from '@/Components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/Components/ui/dialog';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
+import { t } from '@/lib/i18n';
 
 let openDialog = null;
 
@@ -66,7 +67,7 @@ export function ConfirmDialogHost() {
     }, []);
 
     if (!request) return null;
-    const { title, description, confirmLabel = 'Continue', cancelLabel = 'Cancel', destructive = true, input } = request;
+    const { title, description, confirmLabel = t('Continue'), cancelLabel = t('Cancel'), destructive = true, input } = request;
 
     const submit = (e) => {
         e.preventDefault();

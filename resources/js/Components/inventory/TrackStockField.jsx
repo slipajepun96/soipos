@@ -6,11 +6,12 @@ import { Button } from '@/Components/ui/button';
 import { Input } from '@/Components/ui/input';
 import ProductCombobox from '@/Components/inventory/ProductCombobox';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const TYPES = [
-    { value: 'stock', label: 'Keep stock', hint: 'Normal product: stock in, stock out and low stock alerts.' },
-    { value: 'none', label: 'No stock', hint: 'Always sellable, no stock recorded, e.g. strawberries picked up on site.' },
-    { value: 'bundle', label: 'Bakul', hint: 'A set of other products. Selling one takes stock out of each item; the receipt shows the Bakul.' },
+    { value: 'stock', label: t('Keep stock'), hint: t('Normal product: stock in, stock out and low stock alerts.') },
+    { value: 'none', label: t('No stock'), hint: t('Always sellable, no stock recorded, e.g. strawberries picked up on site.') },
+    { value: 'bundle', label: t('Bakul'), hint: t('A set of other products. Selling one takes stock out of each item; the receipt shows the Bakul.') },
 ];
 
 /**
@@ -20,13 +21,13 @@ const TYPES = [
 export function SoldByField({ data, setData }) {
     if (data.is_bundle) return null;
     const options = [
-        ['unit', 'By unit', 'Pack, bottle, piece…'],
-        ['weight', 'By weight (kg)', 'Price per kg, weighed at the counter'],
+        ['unit', t('By unit'), t('Pack, bottle, piece…')],
+        ['weight', t('By weight (kg)'), t('Price per kg, weighed at the counter')],
     ];
 
     return (
         <div>
-            <InputLabel value="Sold by" />
+            <InputLabel value={t('Sold by')} />
             <div className="mt-1 grid grid-cols-2 gap-2">
                 {options.map(([value, label, hint]) => (
                     <button
@@ -75,7 +76,7 @@ export default function TrackStockField({ data, setData, errors, products = [], 
     return (
         <div className="space-y-3 md:col-span-2">
             <div>
-                <InputLabel value="Stock" />
+                <InputLabel value={t('Stock')} />
                 <div className="mt-1 grid gap-2 sm:grid-cols-3">
                     {TYPES.map((t) => (
                         <button
@@ -99,7 +100,7 @@ export default function TrackStockField({ data, setData, errors, products = [], 
                 <div>
                     <InputLabel
                         htmlFor="product_low_stock_limit"
-                        value={<>Low Stock Limit ({data.sold_by === 'weight' ? 'kg' : 'units'})<span className="text-destructive">*</span></>}
+                        value={<>{data.sold_by === 'weight' ? t('Low Stock Limit (kg)') : t('Low Stock Limit (units)')}<span className="text-destructive">*</span></>}
                     />
                     <TextInput
                         id="product_low_stock_limit"
@@ -116,8 +117,8 @@ export default function TrackStockField({ data, setData, errors, products = [], 
             {type === 'bundle' && (
                 <div className="space-y-2 rounded-md border p-3">
                     <div className="flex items-center justify-between">
-                        <InputLabel value={<>Items in one Bakul<span className="text-destructive">*</span></>} />
-                        <span className="text-xs text-muted-foreground">Qty per Bakul (kg for weighed items)</span>
+                        <InputLabel value={<>{t('Items in one Bakul')}<span className="text-destructive">*</span></>} />
+                        <span className="text-xs text-muted-foreground">{t('Qty per Bakul (kg for weighed items)')}</span>
                     </div>
                     {items.map((item, index) => (
                         <div key={index} className="space-y-1">
@@ -138,14 +139,14 @@ export default function TrackStockField({ data, setData, errors, products = [], 
                                     value={item.quantity}
                                     onChange={(e) => updateItem(index, { quantity: e.target.value })}
                                     className="w-20 text-right"
-                                    aria-label="Quantity per Bakul"
+                                    aria-label={t('Quantity per Bakul')}
                                 />
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="icon"
                                     onClick={() => setItems(items.filter((_, i) => i !== index))}
-                                    aria-label="Remove item"
+                                    aria-label={t('Remove item')}
                                 >
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -154,11 +155,11 @@ export default function TrackStockField({ data, setData, errors, products = [], 
                         </div>
                     ))}
                     <Button type="button" variant="outline" size="sm" onClick={() => setItems([...items, { product_id: '', quantity: 1 }])}>
-                        <Plus className="h-4 w-4" />Add item
+                        <Plus className="h-4 w-4" />{t('Add item')}
                     </Button>
                     <InputError message={errors.bundle_items} />
                     <p className="text-xs text-muted-foreground">
-                        The Bakul's price is split across its items by their selling price for the stock-out record.
+                        {t("The Bakul's price is split across its items by their selling price for the stock-out record.")}
                     </p>
                 </div>
             )}

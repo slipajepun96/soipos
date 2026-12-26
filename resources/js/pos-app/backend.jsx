@@ -15,8 +15,10 @@ import { newUuid } from '@/lib/uuid';
 import { biometricStatus, offerBiometric, removeBiometric, unlockWithBiometric } from './biometric';
 import { getPrinter, printFile, printerError } from './printer';
 import { receiptImage } from './receipt';
-import { API, route } from './routes';
+import { API } from './addresses';
+import { route } from './routes';
 import { TIMEOUT, forgetSale, get, isStale, isUnreachable, keepSale, lockPos, notOurAnswer, scanSeller, sync, toDataUrl, usePosStore } from './store';
+import { t } from '@/lib/i18n';
 
 /** The app's version of lib/posBackend.js: sales are first saved on the phone, then sent. */
 
@@ -35,15 +37,15 @@ async function issueInvoice(payload, proof) {
         if (proof) await attachProofToNewSale(data.sale, proof);
         return data.sale;
     } catch (error) {
-        if (isUnreachable(error)) throw new Error('An invoice needs an internet connection. Try again when it is back, or make it a cash sale.');
+        if (isUnreachable(error)) throw new Error(t('An invoice needs an internet connection. Try again when it is back, or make it a cash sale.'));
         throw error;
     }
 }
 
 export async function checkout(payload, proof) {
     const { data, seller, session, online, blocked, signedOut } = get();
-    if (signedOut) throw new Error('You are signed out. Sign in again and retry.');
-    if (blocked || isStale()) throw new Error(blocked || 'Connect to the internet to continue selling.');
+    if (signedOut) throw new Error(t('You are signed out. Sign in again and retry.'));
+    if (blocked || isStale()) throw new Error(blocked || t('Connect to the internet to continue selling.'));
     if (payload.document_type === 'invoice') return issueInvoice(payload, proof);
 
     const uuid = newUuid();
@@ -101,7 +103,7 @@ function describe(payload, data, seller, { uuid, now }) {
         const product = products.get(item.product_id);
         return {
             ...item,
-            name: product ? productLabel(product) : 'Product',
+            name: product ? productLabel(product) : t('Product'),
             weighed: Boolean(product && isWeighed(product)),
             tax_rate: Number(product?.tax_percent ?? tax.rate ?? 0),
             line_total: round2(item.quantity * item.unit_price),
@@ -146,8 +148,8 @@ export const refreshStock = () => { sync(); };
 
 export async function unlock(code, { onFinish } = {}) {
     const known = await scanSeller(code);
-    if (known) toast.success(`Sales are now recorded under ${get().seller.name}.`);
-    else toast.error('This is not the code of anyone in this store.', { description: get().online ? undefined : 'A card printed since the last connection works after you are back online.' });
+    if (known) toast.success(t('Sales are now recorded under {{name}}.', { name: get().seller.name }));
+    else toast.error(t('This is not the code of anyone in this store.'), { description: get().online ? undefined : t('A card printed since the last connection works after you are back online.') });
     onFinish?.();
     if (known) offerBiometric(setUpBiometric);
     setUpBiometric = false;
@@ -189,14 +191,14 @@ export function BiometricUnlock() {
             {status.enrolled ? (
                 <>
                     <Button type="button" className="h-12 w-full text-base" disabled={busy} onClick={open}>
-                        {busy ? <Loader2 className="animate-spin" /> : <ScanFace />}Open with {status.name}
+                        {busy ? <Loader2 className="animate-spin" /> : <ScanFace />}{t('Open with {{name}}', { name: status.name })}
                     </Button>
-                    <p>Sells as {data.user.name}. <button type="button" className={link} onClick={async () => { await removeBiometric(); check(); }}>Turn off {status.name}</button></p>
+                    <p>{t('Sells as {{name}}.', { name: data.user.name })} <button type="button" className={link} onClick={async () => { await removeBiometric(); check(); }}>{t('Turn off {{name}}', { name: status.name })}</button></p>
                 </>
             ) : setup ? (
-                <p role="status">Scan the card of {data.user.name} once to turn on {status.name}.</p>
+                <p role="status">{t('Scan the card of {{name}} once to turn on {{name2}}.', { name: data.user.name, name2: status.name })}</p>
             ) : (
-                <button type="button" className={link} onClick={() => { setUpBiometric = true; setSetup(true); }}>Set up {status.name}</button>
+                <button type="button" className={link} onClick={() => { setUpBiometric = true; setSetup(true); }}>{t('Set up {{name}}', { name: status.name })}</button>
             )}
         </div>
     );
@@ -232,12 +234,12 @@ export async function printReceipt(sale) {
     const file = await receiptFile(sale, printer.paper);
     try {
         await printFile(file, printer);
-        toast.success(`${sale.receipt_no} sent to the printer`);
+        toast.success(t('{{receipt_no}} sent to the printer', { receipt_no: sale.receipt_no }));
     } catch (error) {
-        toast.error('Not printed', {
-            description: `The sale is saved. ${printerError(error)}`,
+        toast.error(t('Not printed'), {
+            description: t('The sale is saved. {{error}}', { error: printerError(error) }),
             duration: 10000,
-            action: { label: 'Open', onClick: () => viewReceipt(sale).catch((e) => toast.error('Could not open the receipt', { description: errorMessage(e) })) },
+            action: { label: t('Open'), onClick: () => viewReceipt(sale).catch((e) => toast.error(t('Could not open the receipt'), { description: errorMessage(e) })) },
         });
     }
     return undefined;
@@ -245,7 +247,7 @@ export async function printReceipt(sale) {
 
 export { PrinterChoice } from './PrinterSetup';
 
-const sales = (n) => `${n} sale${n === 1 ? '' : 's'}`;
+const sales = (count) => t('{{count}} sales', { count });
 
 /** Above the products, only while something needs to be known. */
 export function PosStatus() {
@@ -260,35 +262,35 @@ export function PosStatus() {
             <div className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm ${refused ? 'border-destructive/50 text-destructive' : 'border-amber-200 bg-amber-50 text-amber-900'}`} role="status">
                 {online ? <RefreshCw className="h-4 w-4 shrink-0" /> : <CloudOff className="h-4 w-4 shrink-0" />}
                 <p className="min-w-0 flex-1">
-                    {refused ? `${sales(waiting.filter((s) => s.error).length)} could not be sent.`
-                        : online ? `${sales(waiting.length)} waiting to be sent.`
-                            : waiting.length ? `No connection. ${sales(waiting.length)} saved on this device.`
-                                : 'No connection. You can keep selling.'}
+                    {refused ? t('{{length}} could not be sent.', { length: sales(waiting.filter((s) => s.error).length) })
+                        : online ? t('{{length}} waiting to be sent.', { length: sales(waiting.length) })
+                            : waiting.length ? t('No connection. {{length}} saved on this device.', { length: sales(waiting.length) })
+                                : t('No connection. You can keep selling.')}
                 </p>
-                {waiting.length > 0 && <button type="button" onClick={() => setOpen(true)} className="shrink-0 font-medium underline underline-offset-4">View</button>}
+                {waiting.length > 0 && <button type="button" onClick={() => setOpen(true)} className="shrink-0 font-medium underline underline-offset-4">{t('View')}</button>}
             </div>
             <Dialog open={open && waiting.length > 0} onOpenChange={setOpen}>
                 <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>Sales on this device</DialogTitle>
-                        <DialogDescription>They are sent by themselves when the connection is back. Do not delete the app before then.</DialogDescription>
+                        <DialogTitle>{t('Sales on this device')}</DialogTitle>
+                        <DialogDescription>{t('They are sent by themselves when the connection is back. Do not delete the app before then.')}</DialogDescription>
                     </DialogHeader>
                     <ul className="-mx-2 min-h-0 divide-y overflow-y-auto px-2">
                         {waiting.map(({ uuid, sale, error, saved }) => (
                             <li key={uuid} className="flex items-center gap-2 py-3 text-sm">
                                 <div className="min-w-0 flex-1">
                                     <p className="truncate font-medium">{sale.receipt_no}</p>
-                                    <p className="truncate text-xs text-muted-foreground">{[format(new Date(sale.created_at), 'dd/MM HH:mm'), sale.payment_method, sale.cashier_name].filter(Boolean).join(' · ')}</p>
-                                    {saved && <p className="text-xs text-muted-foreground">Sent. Its payment proof photo is still waiting.</p>}
+                                    <p className="truncate text-xs text-muted-foreground">{[format(new Date(sale.created_at), 'dd/MM HH:mm'), t(sale.payment_method), sale.cashier_name].filter(Boolean).join(' · ')}</p>
+                                    {saved && <p className="text-xs text-muted-foreground">{t('Sent. Its payment proof photo is still waiting.')}</p>}
                                     {error && <p className="text-xs text-destructive">{error}</p>}
                                 </div>
                                 <span className="font-semibold tabular-nums">RM {formatMoney(sale.total)}</span>
-                                <Button variant="ghost" size="icon" aria-label={`Print ${sale.receipt_no}`}
-                                    onClick={() => withLoading(printReceipt(sale)).catch((e) => toast.error('Not printed', { description: errorMessage(e) }))}><Printer /></Button>
+                                <Button variant="ghost" size="icon" aria-label={t('Print {{receipt_no}}', { receipt_no: sale.receipt_no })}
+                                    onClick={() => withLoading(printReceipt(sale)).catch((e) => toast.error(t('Not printed'), { description: errorMessage(e) }))}><Printer /></Button>
                             </li>
                         ))}
                     </ul>
-                    <Button onClick={sync} disabled={sending}>{sending ? <Loader2 className="animate-spin" /> : <RefreshCw />}Send now</Button>
+                    <Button onClick={sync} disabled={sending}>{sending ? <Loader2 className="animate-spin" /> : <RefreshCw />}{t('Send now')}</Button>
                 </DialogContent>
             </Dialog>
         </>

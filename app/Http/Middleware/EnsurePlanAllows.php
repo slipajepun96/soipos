@@ -26,7 +26,7 @@ class EnsurePlanAllows
         }
 
         // The phone app may not mention buying a plan.
-        $message = NativeApp::is($request) ? 'This is not part of your plan.' : 'This is part of the Business plan.';
+        $message = NativeApp::is($request) ? __('This is not part of your plan.') : __('This is part of the Business plan.');
         if ($request->expectsJson() || ! $request->isMethod('GET')) {
             abort(403, $message);
         }

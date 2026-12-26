@@ -13,6 +13,7 @@ import {
     DialogTrigger,
 } from '@/Components/ui/dialog';
 import { useForm } from '@inertiajs/react';
+import { t } from '@/lib/i18n';
 
 
 export default function ViewProductDetail({ product, suppliers, product_categories }) {
@@ -52,7 +53,7 @@ export default function ViewProductDetail({ product, suppliers, product_categori
     // Helper function to get supplier name by ID
     const getSupplierName = (product_supplier_id) => {
         const supplier = suppliers?.find(s => s.id === product_supplier_id);
-        return supplier ? supplier.supplier_name : 'Unknown Supplier';
+        return supplier ? supplier.supplier_name : t('Unknown Supplier');
     };
 
     // Helper function to get product category name by ID
@@ -84,7 +85,7 @@ export default function ViewProductDetail({ product, suppliers, product_categori
         <Dialog open={isDialogOpen} onOpenChange={handleDialogClose}>
             <DialogTrigger asChild>
                 <PrimaryButton variant="outline" className=''>
-                    View
+                    {t('View')}
                 </PrimaryButton>
             </DialogTrigger>
             <DialogContent className="max-w-xl">
@@ -108,7 +109,7 @@ export default function ViewProductDetail({ product, suppliers, product_categori
                                     htmlFor="id"
                                     value={
                                         <>
-                                            UUID
+                                            {t('UUID')}
                                         </>
                                     }
                                 />
@@ -117,7 +118,7 @@ export default function ViewProductDetail({ product, suppliers, product_categori
                             <div>
                                 <InputLabel
                                     htmlFor="product_price"
-                                    value="Recommended Retail Price"
+                                    value={t('Recommended Retail Price')}
                                 />
                                 <span className="font-bold">RM {data.product_price || "-"}</span>
                             </div>
@@ -128,7 +129,7 @@ export default function ViewProductDetail({ product, suppliers, product_categori
                                     htmlFor="measurement"
                                     value={
                                     <>
-                                        Size (one unit)
+                                        {t('Size (one unit)')}
                                     </>
                                 }
                                 />
@@ -139,11 +140,11 @@ export default function ViewProductDetail({ product, suppliers, product_categori
                                     htmlFor="product_sku_code"
                                     value={
                                     <>
-                                        Low Stock Limit (units)
+                                        {t('Low Stock Limit (units)')}
                                     </>
                                 }
                                 />
-                                <span className="font-bold">{product.is_bundle ? 'Bakul' : product.track_stock === false ? 'No stock kept' : `${data.product_low_stock_limit || '-'} Unit`}</span>
+                                <span className="font-bold">{product.is_bundle ? t('Bakul') : product.track_stock === false ? t('No stock kept') : t('{{product_low_stock_limit}} Unit', { product_low_stock_limit: data.product_low_stock_limit || '-' })}</span>
                             </div>
                         </div>
                         <div className='grid grid-cols-2 gap-2'>
@@ -152,7 +153,7 @@ export default function ViewProductDetail({ product, suppliers, product_categori
                                     htmlFor="product_code"
                                     value={
                                     <>
-                                        Barcode
+                                        {t('Barcode')}
                                     </>
                                 }
                                 />
@@ -163,7 +164,7 @@ export default function ViewProductDetail({ product, suppliers, product_categori
                                     htmlFor="product_sku_code"
                                     value={
                                     <>
-                                        SKU Code
+                                        {t('SKU Code')}
                                     </>
                                 }
                                 />
@@ -180,7 +181,7 @@ export default function ViewProductDetail({ product, suppliers, product_categori
                         <div>
                             <InputLabel
                                 htmlFor="category_name"
-                                value="Category Name"
+                                value={t('Category Name')}
                             />
                             <span className="font-bold">{getProductCategoryName(data.product_category_id) || "-"}</span>
                         </div>

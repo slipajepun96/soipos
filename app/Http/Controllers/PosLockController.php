@@ -22,15 +22,15 @@ class PosLockController extends Controller
 
     public function unlock(Request $request): RedirectResponse
     {
-        $request->validate(['code' => ['required', 'string', 'max:100']], ['code.required' => 'Scan your code.']);
+        $request->validate(['code' => ['required', 'string', 'max:100']], ['code.required' => __('Scan your code.')]);
         $seller = PosLock::findByCode($request->input('code'))
-            ?? throw ValidationException::withMessages(['code' => 'This is not the code of anyone in this store.']);
+            ?? throw ValidationException::withMessages(['code' => __('This is not the code of anyone in this store.')]);
 
         $handover = PosLock::isOpen($request); // scanned on the POS itself: stay on that page
         PosLock::open($request, $seller);
 
         return ($handover ? back(fallback: route('sales.pos')) : redirect()->intended(route('sales.pos')))
-            ->with(['type' => 'success', 'message' => "Sales are now recorded under {$seller->name}."]);
+            ->with(['type' => 'success', 'message' => __('Sales are now recorded under :name.', ['name' => $seller->name])]);
     }
 
     public function lock(Request $request): RedirectResponse

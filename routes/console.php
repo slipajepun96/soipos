@@ -41,10 +41,10 @@ Artisan::command('deploy', function () {
 })->purpose('Update the live site: pull, install, build, migrate, cache');
 
 // Subscriptions: issue next month's bills a few days before the trial / paid month ends.
-Artisan::command('billing:run', function (\App\Services\BillingService $billing) {
-    $count = $billing->issueDueRenewals();
-    $this->info("{$count} renewal bill(s) issued.");
-})->purpose('Issue subscription renewal bills that are due');
+Artisan::command('billing:run', function (\App\Services\BillingService $billing, \App\Billing\PaymentGateway $gateway) {
+    $this->info($billing->issueDueRenewals().' renewal bill(s) issued.');
+    $this->info($billing->chargeSavedCards($gateway).' bill(s) paid with a saved card.');
+})->purpose('Issue subscription renewal bills, and pay due bills with saved cards');
 
 \Illuminate\Support\Facades\Schedule::command('billing:run')->dailyAt('01:00');
 

@@ -138,7 +138,9 @@ class SaleController extends Controller
 
         return back()->with([
             'type' => 'success',
-            'message' => ($sale->document_type === 'invoice' ? 'Invoice' : 'Cash sale') . " {$sale->receipt_no} voided and stock returned.",
+            'message' => $sale->document_type === 'invoice'
+                ? __('Invoice :number voided and stock returned.', ['number' => $sale->receipt_no])
+                : __('Cash sale :number voided and stock returned.', ['number' => $sale->receipt_no]),
         ]);
     }
 }

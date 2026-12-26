@@ -25,6 +25,6 @@ abstract class Controller
 
         return redirect()->back()
             ->withInput()
-            ->withErrors(['error' => "Could not {$action}. {$reason}"]);
+            ->withErrors(['error' => __('Could not :action. :reason', ['action' => __($action), 'reason' => $reason])]);
     }
 }

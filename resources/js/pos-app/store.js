@@ -3,12 +3,13 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { deleteFile, endSession, queuedFiles, readFile, writeFile } from '@/lib/appPos';
 import { errorMessage } from '@/lib/notifications';
-import { API } from './routes';
+import { API } from './addresses';
 import { findSeller, sellerStillValid } from './seller';
+import { locale, t } from '@/lib/i18n';
 
 /**
  * What the app's POS knows and keeps on the phone:
- *   session  sign-in made by the website: { token, user, store_id }
+ *   session  sign-in on this phone: { token, user, store_id }
  *   data     everything the screen shows (PosAppController::data), as of savedAt
  *   seller   who scanned their code
  *   queue    sales the server does not have yet
@@ -31,13 +32,14 @@ export const usePosStore = () => useSyncExternalStore((l) => { listeners.add(l);
 export const isUnreachable = (error) => Boolean(error.unreachable) || (!error.response && Boolean(error.request)) || [408, 502, 503, 504].includes(error.response?.status) || error.response?.status >= 520;
 
 export function notOurAnswer() {
-    return Object.assign(new Error('Could not reach the server. Check your internet connection and try again.'), { unreachable: true });
+    return Object.assign(new Error(t('Could not reach the server. Check your internet connection and try again.')), { unreachable: true });
 }
 
 export const sellerHeader = (seller) => (seller ? `${seller.id}:${seller.key}` : '');
 
 function applyHeaders() {
     axios.defaults.headers.common.Accept = 'application/json';
+    axios.defaults.headers.common['X-Locale'] = locale;
     axios.defaults.headers.common.Authorization = `Bearer ${state.session?.token}`;
     axios.defaults.headers.common['X-Pos-Seller'] = sellerHeader(state.seller);
 }
@@ -57,7 +59,7 @@ export async function start() {
     }
     if (cut.length) {
         window.localStorage.removeItem('soipos.pos.cart');
-        setTimeout(() => toast.info(`The app closed during sale ${cut[0].sale.receipt_no}`, { description: 'It was saved. Do not charge the customer again.', duration: 15000 }), 500);
+        setTimeout(() => toast.info(t('The app closed during sale {{receipt_no}}', { receipt_no: cut[0].sale.receipt_no }), { description: t('It was saved. Do not charge the customer again.'), duration: 15000 }), 500);
     }
 
     const data = mine ? saved.data : null;
@@ -118,7 +120,7 @@ async function refresh() {
             if (state.data) await writeFile('data.json', { data: state.data, savedAt: state.savedAt, blocked: state.blocked });
         } else {
             set({ online: true });
-            toast.error('Could not update products and stock', { id: 'refresh', description: errorMessage(error) });
+            toast.error(t('Could not update products and stock'), { id: 'refresh', description: errorMessage(error) });
         }
     }
 }
@@ -184,11 +186,11 @@ async function sendQueue() {
                 break;
             }
             const current = state.queue.find((s) => s.uuid === sale.uuid) ?? sale;
-            await keepSale({ ...current, error: error.response?.status === 401 ? `Sign in again to ${sale.store_name} to send this sale.` : errorMessage(error) });
+            await keepSale({ ...current, error: error.response?.status === 401 ? t('Sign in again to {{store_name}} to send this sale.', { store_name: sale.store_name }) : errorMessage(error) });
         }
     }
     set({ sending: false });
-    if (sent) toast.success(sent === 1 ? 'The offline sale was sent.' : `${sent} offline sales were sent.`);
+    if (sent) toast.success(sent === 1 ? t('The offline sale was sent.') : t('{{sent}} offline sales were sent.', { sent }));
 }
 
 async function sendProof(sale, saved, config) {
@@ -199,7 +201,7 @@ async function sendProof(sale, saved, config) {
         await axios.post(`${API}/sales/${saved.id}/payments/${saved.payment_id}/proof`, body, config);
     } catch (error) {
         if (isUnreachable(error)) throw error; // the sale is saved; only the photo is tried again
-        toast.warning(`The payment proof photo of ${sale.sale.receipt_no} was not saved`, { description: errorMessage(error), duration: 10000 });
+        toast.warning(t('The payment proof photo of {{receipt_no}} was not saved', { receipt_no: sale.sale.receipt_no }), { description: errorMessage(error), duration: 10000 });
     }
 }
 
@@ -209,7 +211,7 @@ async function sendProof(sale, saved, config) {
 export async function scanSeller(code) {
     const seller = state.data && findSeller(code, state.data);
     if (!seller) {
-        set({ sellerError: 'This is not the code of anyone in this store.' });
+        set({ sellerError: t('This is not the code of anyone in this store.') });
         return false;
     }
     await setSeller(seller);

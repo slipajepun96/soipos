@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import { formatKg, formatMoney, formatQty } from '@/lib/format';
 import { percent, taxRows } from '@/lib/tax';
 import { DOTS } from './escpos';
+import { t } from '@/lib/i18n';
 
 /**
  * Receipt of a sale the server does not have yet, drawn on the phone as a picture. Laid out like
@@ -14,14 +15,14 @@ export const receiptImage = (sale, shop, paper) => picture(paper, (pen) => drawR
 /** To see whether a printer works, and has the right paper width. */
 export const testPage = ({ name, paper }) => picture(paper, ({ text, row, rule }) => {
     text('SoiPOS', { align: 'center', size: 30, bold: true });
-    text('Test print', { align: 'center' });
+    text(t('Test print'), { align: 'center' });
     rule();
-    row('Printer', name);
-    row('Paper', `${paper} mm`);
-    row('Date', format(new Date(), 'dd/MM/yyyy HH:mm'));
+    row(t('Printer'), name);
+    row(t('Paper'), t('{{paper}} mm', { paper }));
+    row(t('Date'), format(new Date(), 'dd/MM/yyyy HH:mm'));
     rule();
-    row('LEFT EDGE', 'RIGHT EDGE', { bold: true });
-    text('If both edges are complete, the paper width is right.', { align: 'center' });
+    row(t('LEFT EDGE'), t('RIGHT EDGE'), { bold: true });
+    text(t('If both edges are complete, the paper width is right.'), { align: 'center' });
 });
 
 async function picture(paper, content) {
@@ -34,7 +35,7 @@ async function picture(paper, content) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     draw(ctx, width, content);
-    return new Promise((resolve, reject) => { canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The receipt could not be made.'))), 'image/png'); });
+    return new Promise((resolve, reject) => { canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('The receipt could not be made.')))), 'image/png'); });
 }
 
 function draw(ctx, WIDTH, content) {
@@ -90,33 +91,33 @@ function drawReceipt({ text, row, rule }, sale, shop) {
     text(shop.store_name, { ...center, size: 30, bold: true });
     text([shop.company_name, shop.company_name && shop.company_reg_no && `(${shop.company_reg_no})`].filter(Boolean).join(' '), center);
     text(shop.address, { ...center, ...muted });
-    text(shop.phone && `Tel: ${shop.phone}`, { ...center, ...muted });
+    text(shop.phone && t('Tel: {{phone}}', { phone: shop.phone }), { ...center, ...muted });
     text(shop.email, { ...center, ...muted });
-    text(sale.tax_reg_no && `${sale.tax_name} No: ${sale.tax_reg_no}`, { ...center, ...muted });
+    text(sale.tax_reg_no && t('{{tax}} No: {{number}}', { tax: sale.tax_name, number: sale.tax_reg_no }), { ...center, ...muted });
     rule();
-    row('Cash sale (temporary no.)', sale.receipt_no, { bold: true });
-    row('Date', format(new Date(sale.created_at), 'dd/MM/yyyy HH:mm'));
-    row('Cashier', sale.cashier_name || '-');
-    row('Customer', sale.customer_name || 'Walk-in customer');
+    row(t('Cash sale (temporary no.)'), sale.receipt_no, { bold: true });
+    row(t('Date'), format(new Date(sale.created_at), 'dd/MM/yyyy HH:mm'));
+    row(t('Cashier'), sale.cashier_name || '-');
+    row(t('Customer'), t(sale.customer_name || 'Walk-in customer'));
     rule();
     sale.items.forEach((item) => {
         text(item.name, { bold: true });
-        row(`${item.weighed ? `${formatKg(item.quantity)} kg` : formatQty(item.quantity)} x ${formatMoney(item.unit_price)}${item.weighed ? '/kg' : ''}${sale.tax_name && !item.tax_rate ? ` · No ${sale.tax_name}` : ''}`,
+        row(`${item.weighed ? `${formatKg(item.quantity)} kg` : formatQty(item.quantity)} x ${formatMoney(item.unit_price)}${item.weighed ? '/kg' : ''}${sale.tax_name && !item.tax_rate ? ` · ${t('No {{tax}}', { tax: sale.tax_name })}` : ''}`,
             formatMoney(item.line_total), muted);
     });
     rule();
     const taxes = taxRows({ taxLines: sale.tax_lines, name: sale.tax_name, inclusive: sale.tax_inclusive });
-    row('Subtotal', formatMoney(sale.subtotal));
-    if (sale.discount > 0) row('Discount', `-${formatMoney(sale.discount)}`);
-    if (sale.service_charge > 0) row(`Service charge ${percent(sale.service_charge_rate)}`, formatMoney(sale.service_charge));
-    if (!sale.tax_inclusive) taxes.forEach((t) => row(t.label, formatMoney(t.amount)));
-    if (sale.rounding) row('Rounding (cash)', formatMoney(sale.rounding));
-    row('TOTAL (RM)', formatMoney(sale.total), { size: 30, bold: true });
-    if (sale.tax_inclusive) taxes.forEach((t) => row(t.label, formatMoney(t.amount), muted));
+    row(t('Subtotal'), formatMoney(sale.subtotal));
+    if (sale.discount > 0) row(t('Discount'), `-${formatMoney(sale.discount)}`);
+    if (sale.service_charge > 0) row(t('Service charge {{service_charge_rate}}', { service_charge_rate: percent(sale.service_charge_rate) }), formatMoney(sale.service_charge));
+    if (!sale.tax_inclusive) taxes.forEach((tax) => row(tax.label, formatMoney(tax.amount)));
+    if (sale.rounding) row(t('Rounding (cash)'), formatMoney(sale.rounding));
+    row(t('TOTAL (RM)'), formatMoney(sale.total), { size: 30, bold: true });
+    if (sale.tax_inclusive) taxes.forEach((tax) => row(tax.label, formatMoney(tax.amount), muted));
     rule();
-    row(sale.payment_method, formatMoney(sale.amount_tendered));
-    if (sale.change_due > 0) row('Change', formatMoney(sale.change_due));
-    if (sale.payment_reference) row('Ref', sale.payment_reference);
+    row(t(sale.payment_method), formatMoney(sale.amount_tendered));
+    if (sale.change_due > 0) row(t('Change'), formatMoney(sale.change_due));
+    if (sale.payment_reference) row(t('Ref'), sale.payment_reference);
     rule();
     text(shop.receipt_footer, center);
 }

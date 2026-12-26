@@ -4,28 +4,29 @@ import { Button } from '@/Components/ui/button';
 import InventoryPage from '@/Components/inventory/InventoryPage';
 import DocumentTable from '@/Components/inventory/DocumentTable';
 import { isBusiness } from '@/lib/plans';
+import { t } from '@/lib/i18n';
 
 export default function StockOutIndex({ stock_docs = [] }) {
     const { company } = usePage().props;
 
     return (
         <InventoryPage
-            title="Stock Out"
-            description="Stock issued for internal use and sold to customers."
+            title={t('Stock Out')}
+            description={t('Stock issued for internal use and sold to customers.')}
             backHref={route('inventory.index')}
             actions={(
                 <>
                     <Button variant="outline" asChild>
                         <Link href={route('inventory.stockOut.create', { type: 'sod' })}>
                             <Plus />
-                            Stock out (SOD)
+                            {t('Stock out (SOD)')}
                         </Link>
                     </Button>
                     {isBusiness(company) && (
                         <Button asChild>
                             <Link href={route('sales.invoices.create')}>
                                 <Plus />
-                                Sales invoice
+                                {t('Sales invoice')}
                             </Link>
                         </Button>
                     )}
@@ -36,7 +37,7 @@ export default function StockOutIndex({ stock_docs = [] }) {
                 docs={stock_docs}
                 types={['SOD', 'Sales Invoice']}
                 deleteRoute="inventory.stockOut.delete"
-                partyLabel="Recipient / Customer"
+                partyLabel={t('Recipient / Customer')}
                 showSales
             />
         </InventoryPage>

@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** Tabs that are pages of their own. tabs: [{ value, label, href }] */
 export default function LinkTabs({ label, tabs, current }) {
@@ -28,11 +29,11 @@ export default function LinkTabs({ label, tabs, current }) {
 export function QuoteInvoiceTabs({ current }) {
     return (
         <LinkTabs
-            label="Quotes and invoices"
+            label={t('Quotes and invoices')}
             current={current}
             tabs={[
-                { value: 'invoices', label: 'Invoices', href: route('sales.invoices.index') },
-                { value: 'quotations', label: 'Quotations', href: route('sales.quotations.index') },
+                { value: 'invoices', label: t('Invoices'), href: route('sales.invoices.index') },
+                { value: 'quotations', label: t('Quotations'), href: route('sales.quotations.index') },
             ]}
         />
     );

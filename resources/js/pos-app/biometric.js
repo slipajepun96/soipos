@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { confirmDialog } from '@/Components/ui/confirm-dialog';
 import { sellerStillValid } from './seller';
 import { get, setSeller } from './store';
+import { t } from '@/lib/i18n';
 
 /**
  * Face ID / Touch ID instead of the card (iPhone and iPad: ios/App/App/BiometricPlugin.swift). Only for the
@@ -27,10 +28,10 @@ export async function biometricStatus() {
 async function enroll(name) {
     const { seller } = get();
     try {
-        await Biometric.save({ account: accountId(), secret: seller.key, reason: `Open the POS as ${seller.name}` });
-        toast.success(`${name} now opens the POS as ${seller.name}.`);
+        await Biometric.save({ account: accountId(), secret: seller.key, reason: t('Open the POS as {{name}}', { name: seller.name }) });
+        toast.success(t('{{name}} now opens the POS as {{name2}}.', { name, name2: seller.name }));
     } catch (error) {
-        if (error.code !== 'cancelled') toast.error(`${name} could not be set up`, { description: error.message });
+        if (error.code !== 'cancelled') toast.error(t('{{name}} could not be set up', { name }), { description: error.message });
     }
 }
 
@@ -41,17 +42,17 @@ export async function offerBiometric(wanted) {
     const { available, enrolled, name } = await biometricStatus();
     if (!available || enrolled) return;
     if (!isMe(seller)) {
-        if (wanted) toast.info(`${name} is only for ${get().data.user.name}, who is signed in here`, { description: 'Log in with your own account to use it.' });
+        if (wanted) toast.info(t('{{name}} is only for {{name2}}, who is signed in here', { name, name2: get().data.user.name }), { description: t('Log in with your own account to use it.') });
         return;
     }
     if (!wanted) {
         if (window.localStorage.getItem(ASKED) === accountId()) return;
         window.localStorage.setItem(ASKED, accountId());
         if (!(await confirmDialog({
-            title: `Use ${name} next time?`,
-            description: `Open the POS as ${seller.name} without your card. Everyone whose ${name === 'Touch ID' ? 'finger' : 'face'} is set up on this device can then sell under your name.`,
-            confirmLabel: `Use ${name}`,
-            cancelLabel: 'Not now',
+            title: t('Use {{name}} next time?', { name }),
+            description: name === 'Touch ID' ? t('Open the POS as {{name}} without your card. Everyone whose finger is set up on this device can then sell under your name.', { name: seller.name }) : t('Open the POS as {{name}} without your card. Everyone whose face is set up on this device can then sell under your name.', { name: seller.name }),
+            confirmLabel: t('Use {{name}}', { name }),
+            cancelLabel: t('Not now'),
             destructive: false,
         })) || get().seller?.key !== seller.key) return;
     }
@@ -64,20 +65,20 @@ export const removeBiometric = () => Biometric.remove({ account: accountId() });
 export async function unlockWithBiometric(name) {
     try {
         const { data } = get();
-        const { secret } = await Biometric.read({ account: accountId(), reason: `Open the POS as ${data.user.name}` });
+        const { secret } = await Biometric.read({ account: accountId(), reason: t('Open the POS as {{name}}', { name: data.user.name }) });
         const member = get().data.staff.find((s) => String(s.id) === String(data.user.id));
         const seller = member && { id: member.id, name: member.name, key: secret };
         if (!seller || !sellerStillValid(seller, get().data)) {
             await removeBiometric();
-            toast.error('Scan your card', { description: `Your code or store access changed, so ${name} has to be set up again.` });
+            toast.error(t('Scan your card'), { description: t('Your code or store access changed, so {{name}} has to be set up again.', { name }) });
             return false;
         }
         await setSeller(seller);
-        toast.success(`Sales are now recorded under ${seller.name}.`);
+        toast.success(t('Sales are now recorded under {{name}}.', { name: seller.name }));
         return true;
     } catch (error) {
-        if (error.code === 'missing') toast.error(`${name} has to be set up again`, { description: 'Scan your card once.' });
-        else if (error.code !== 'cancelled') toast.error(`${name} did not work`, { description: 'Try again, or scan your card.' });
+        if (error.code === 'missing') toast.error(t('{{name}} has to be set up again', { name }), { description: t('Scan your card once.') });
+        else if (error.code !== 'cancelled') toast.error(t('{{name}} did not work', { name }), { description: t('Try again, or scan your card.') });
         return false;
     }
 }

@@ -50,8 +50,8 @@ class AdminUserController extends Controller
         });
 
         return back()->with(['type' => 'success', 'message' => ($data['is_master_admin'] ?? false)
-            ? "{$data['email']} added. They sign in with Google at the admin login."
-            : "{$data['email']} added. They log in with the password you set."]);
+            ? __(':email added. They sign in with Google at the admin login.', ['email' => $data['email']])
+            : __(':email added. They log in with the password you set.', ['email' => $data['email']])]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
@@ -78,20 +78,20 @@ class AdminUserController extends Controller
             $user->stores()->sync($user->company_id && $user->role !== 'owner' ? ($data['store_ids'] ?? []) : []);
         });
 
-        return back()->with(['type' => 'success', 'message' => "User {$user->name} saved."]);
+        return back()->with(['type' => 'success', 'message' => __('User :name saved.', ['name' => $user->name])]);
     }
 
     public function destroy(Request $request, User $user): RedirectResponse
     {
         if ($request->user()->is($user)) {
-            return back()->with(['type' => 'error', 'message' => 'You cannot delete your own account.']);
+            return back()->with(['type' => 'error', 'message' => __('You cannot delete your own account.')]);
         }
         if (Company::where('owner_id', $user->id)->exists()) {
-            return back()->with(['type' => 'error', 'message' => "{$user->name} is a company's account holder. Make someone else the account holder first."]);
+            return back()->with(['type' => 'error', 'message' => __(':name is a company\'s account holder. Make someone else the account holder first.', ['name' => $user->name])]);
         }
         $user->delete();
 
-        return back()->with(['type' => 'success', 'message' => "User {$user->name} deleted."]);
+        return back()->with(['type' => 'success', 'message' => __('User :name deleted.', ['name' => $user->name])]);
     }
 
     private function validated(Request $request, ?User $user = null): array
@@ -111,9 +111,9 @@ class AdminUserController extends Controller
             'store_ids' => ['array'],
             'store_ids.*' => ['string', Rule::exists('stores', 'id')->where('company_id', $companyId)],
         ], [
-            'email.unique' => 'This email already has an account.',
-            'password.required_with' => 'Set a password: company users log in with email and password.',
-            'store_ids.*.exists' => 'Pick stores of the selected company only.',
+            'email.unique' => __('This email already has an account.'),
+            'password.required_with' => __('Set a password: company users log in with email and password.'),
+            'store_ids.*.exists' => __('Pick stores of the selected company only.'),
         ], [
             'store_ids.*' => 'store',
         ]);

@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
-    <title>Stock Card {{ $product->product_name }}</title>
+    <title>{{ __('Stock Card :product_name', ['product_name' => $product->product_name]) }}</title>
     @php
         $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, '.', ','), '0'), '.');
         $date = fn ($v) => $v ? date('d/m/Y', strtotime($v)) : '-';
         $unit = $product->product_unit;
         $types = [
             'GRN' => 'GRN',
-            'Opening Stock' => 'Opening',
+            'Opening Stock' => __('Opening'),
             'SOD' => 'SOD',
-            'Sales Invoice' => 'Invoice',
-            'Stock Adjustment' => 'Adjustment',
-            'Item Disposal Note' => 'Disposal',
+            'Sales Invoice' => __('Invoice'),
+            'Stock Adjustment' => __('Adjustment'),
+            'Item Disposal Note' => __('Disposal'),
         ];
     @endphp
     <style>
@@ -69,14 +69,14 @@
     </table>
 
     <div class="header">
-        <h1>Stock Card</h1>
+        <h1>{{ __('Stock Card') }}</h1>
         <div class="period muted">{{ $date($from) }} – {{ $date($to) }}</div>
     </div>
 
     <table class="meta">
         <tr>
             <td style="width: 50%">
-                <div class="label">Product</div>
+                <div class="label">{{ __('Product') }}</div>
                 <div class="value">{{ $product->product_name }}</div>
             </td>
             <td style="width: 25%">
@@ -84,7 +84,7 @@
                 <div class="value">{{ $product->product_sku_code ?: '-' }}</div>
             </td>
             <td style="width: 25%">
-                <div class="label">Size</div>
+                <div class="label">{{ __('Size') }}</div>
                 <div class="value">{{ $product->product_num_of_measure }} {{ $unit }}</div>
             </td>
         </tr>
@@ -93,19 +93,19 @@
     <table class="summary">
         <tr>
             <td>
-                <div class="label">Opening balance</div>
+                <div class="label">{{ __('Opening balance') }}</div>
                 <div class="value">{{ $qty($card['opening']) }} {{ $unit }}</div>
             </td>
             <td>
-                <div class="label">Total in</div>
+                <div class="label">{{ __('Total in') }}</div>
                 <div class="value">{{ $qty($card['total_in']) }} {{ $unit }}</div>
             </td>
             <td>
-                <div class="label">Total out</div>
+                <div class="label">{{ __('Total out') }}</div>
                 <div class="value">{{ $qty($card['total_out']) }} {{ $unit }}</div>
             </td>
             <td>
-                <div class="label">Closing balance</div>
+                <div class="label">{{ __('Closing balance') }}</div>
                 <div class="value">{{ $qty($card['closing']) }} {{ $unit }}</div>
             </td>
         </tr>
@@ -114,20 +114,20 @@
     <table class="items">
         <thead>
             <tr>
-                <th>Date</th>
-                <th>Document</th>
-                <th>Type</th>
-                <th>Party / Remarks</th>
-                <th class="number">In</th>
-                <th class="number">Out</th>
-                <th class="number">Unit Cost (RM)</th>
-                <th class="number">Balance</th>
+                <th>{{ __('Date') }}</th>
+                <th>{{ __('Document') }}</th>
+                <th>{{ __('Type') }}</th>
+                <th>{{ __('Party / Remarks') }}</th>
+                <th class="number">{{ __('In') }}</th>
+                <th class="number">{{ __('Out') }}</th>
+                <th class="number">{{ __('Unit Cost (RM)') }}</th>
+                <th class="number">{{ __('Balance') }}</th>
             </tr>
         </thead>
         <tbody>
             <tr class="shade">
                 <td>{{ $date($from) }}</td>
-                <td colspan="6" class="muted">Opening balance</td>
+                <td colspan="6" class="muted">{{ __('Opening balance') }}</td>
                 <td class="number bold">{{ $qty($card['opening']) }}</td>
             </tr>
             @forelse ($card['movements'] as $m)
@@ -136,9 +136,9 @@
                     <td>{{ $m['doc_num'] }}</td>
                     <td>{{ $types[$m['doc_type']] ?? $m['doc_type'] }}</td>
                     <td>
-                        {{ $m['party'] ?: '-' }}
+                        {{ __($m['party'] ?: '-') }}
                         @if ($m['remarks'])
-                            <br><span class="muted">{{ $m['remarks'] }}</span>
+                            <br><span class="muted">{{ __($m['remarks']) }}</span>
                         @endif
                     </td>
                     <td class="number">{{ $m['in'] ? $qty($m['in']) : '' }}</td>
@@ -148,13 +148,13 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="muted" style="text-align: center; padding: 16px;">No movements in this period.</td>
+                    <td colspan="8" class="muted" style="text-align: center; padding: 16px;">{{ __('No movements in this period.') }}</td>
                 </tr>
             @endforelse
         </tbody>
         <tfoot>
             <tr class="shade">
-                <td colspan="4" class="bold">Closing balance</td>
+                <td colspan="4" class="bold">{{ __('Closing balance') }}</td>
                 <td class="number bold">{{ $qty($card['total_in']) }}</td>
                 <td class="number bold">{{ $qty($card['total_out']) }}</td>
                 <td></td>
@@ -163,6 +163,6 @@
         </tfoot>
     </table>
 
-    <div class="footer">Generated on {{ now()->format('d/m/Y H:i') }}</div>
+    <div class="footer">{{ __('Generated on :value', ['value' => now()->format('d/m/Y H:i')]) }}</div>
 </body>
 </html>

@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Storage;
  * A bill from the platform to a company:
  *  - renewal      next month of the subscription (period_start .. period_end)
  *  - store_addon  prorated charge for a store opened mid-month
+ *  - qr_addon     prorated charge for QR ordering switched on mid-month
  *  - manual       anything the master admin adds by hand
  */
 class SubscriptionInvoice extends Model
@@ -81,6 +82,7 @@ class SubscriptionInvoice extends Model
             'due_date' => $this->due_date->toDateString(),
             'paid_at' => $this->paid_at?->toDateTimeString(),
             'proof_uploaded_at' => $this->proof_uploaded_at?->toDateTimeString(),
+            'auto_pay_error' => $this->auto_pay_error,
             'is_overdue' => $this->status === 'unpaid' && $this->due_date->lt(today()),
         ];
     }

@@ -5,13 +5,14 @@ import InventoryPage from '@/Components/inventory/InventoryPage';
 import InventoryTabs from '@/Components/inventory/InventoryTabs';
 import BalanceTable, { isLowStock } from '@/Components/inventory/BalanceTable';
 import { formatMoney } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 export default function InventoryIndex({ balance = [], counts = {} }) {
     const modules = [
-        { title: 'Stock In', description: 'GRN and opening stock', href: route('inventory.stockIn.index'), icon: ArrowDownToLine, count: counts.stock_in },
-        { title: 'Stock Out', description: 'Stock out and sales invoices', href: route('inventory.stockOut.index'), icon: ArrowUpFromLine, count: counts.stock_out },
-        { title: 'Stock Card', description: 'Movement history per product', href: route('inventory.stockCard'), icon: ScrollText },
-        { title: 'Adjustment & Dispose', description: 'Stock count and write-offs', href: route('inventory.adjustment.index'), icon: ClipboardList, count: counts.adjustment },
+        { title: t('Stock In'), description: t('GRN and opening stock'), href: route('inventory.stockIn.index'), icon: ArrowDownToLine, count: counts.stock_in },
+        { title: t('Stock Out'), description: t('Stock out and sales invoices'), href: route('inventory.stockOut.index'), icon: ArrowUpFromLine, count: counts.stock_out },
+        { title: t('Stock Card'), description: t('Movement history per product'), href: route('inventory.stockCard'), icon: ScrollText },
+        { title: t('Adjustment & Dispose'), description: t('Stock count and write-offs'), href: route('inventory.adjustment.index'), icon: ClipboardList, count: counts.adjustment },
     ];
 
     const totalValue = balance.reduce((sum, row) => sum + Number(row.stock_value || 0), 0);
@@ -19,7 +20,7 @@ export default function InventoryIndex({ balance = [], counts = {} }) {
     const outCount = balance.filter((row) => Number(row.balance) <= 0).length;
 
     return (
-        <InventoryPage title="Inventory" description="Stock, products and suppliers.">
+        <InventoryPage title={t('Inventory')} description={t('Stock, products and suppliers.')}>
             <InventoryTabs />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {modules.map(({ title, description, href, icon: Icon, count }) => (
@@ -36,7 +37,7 @@ export default function InventoryIndex({ balance = [], counts = {} }) {
                                     </div>
                                     <p className="text-sm text-muted-foreground">{description}</p>
                                     {count !== undefined && (
-                                        <p className="mt-2 text-xs text-muted-foreground">{count} document{count === 1 ? '' : 's'}</p>
+                                        <p className="mt-2 text-xs text-muted-foreground">{t('{{count}} documents', { count })}</p>
                                     )}
                                 </div>
                             </CardContent>
@@ -46,14 +47,14 @@ export default function InventoryIndex({ balance = [], counts = {} }) {
             </div>
 
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <Summary label="Products" value={balance.length} />
-                <Summary label="Stock value" value={`RM ${formatMoney(totalValue)}`} />
-                <Summary label="Low stock" value={lowCount} alert={lowCount > 0} />
-                <Summary label="Out of stock" value={outCount} alert={outCount > 0} />
+                <Summary label={t('Products')} value={balance.length} />
+                <Summary label={t('Stock value')} value={`RM ${formatMoney(totalValue)}`} />
+                <Summary label={t('Low stock')} value={lowCount} alert={lowCount > 0} />
+                <Summary label={t('Out of stock')} value={outCount} alert={outCount > 0} />
             </div>
 
             <div className="space-y-3">
-                <h2 className="text-lg font-semibold tracking-tight">Stock balance</h2>
+                <h2 className="text-lg font-semibold tracking-tight">{t('Stock balance')}</h2>
                 <BalanceTable balance={balance} />
             </div>
         </InventoryPage>

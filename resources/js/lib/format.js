@@ -1,4 +1,5 @@
 import { format } from 'date-fns';
+import { t } from '@/lib/i18n';
 
 export const today = () => format(new Date(), 'yyyy-MM-dd');
 
@@ -25,12 +26,12 @@ export function formatQty(value) {
 
 /** Document type metadata shared across inventory pages. */
 export const DOC_TYPES = {
-    GRN: { label: 'Goods Received Note', short: 'GRN', party: 'Supplier' },
-    'Opening Stock': { label: 'Opening Stock', short: 'Opening', party: 'Supplier' },
-    SOD: { label: 'Stock Out Document', short: 'SOD', party: 'Recipient' },
-    'Sales Invoice': { label: 'Sales Invoice', short: 'Invoice', party: 'Customer' },
-    'Stock Adjustment': { label: 'Stock Adjustment', short: 'Adjustment', party: 'Source' },
-    'Item Disposal Note': { label: 'Item Disposal Note', short: 'Disposal', party: 'Source' },
+    GRN: { label: t('Goods Received Note'), short: 'GRN', party: t('Supplier') },
+    'Opening Stock': { label: t('Opening Stock'), short: t('Opening'), party: t('Supplier') },
+    SOD: { label: t('Stock Out Document'), short: 'SOD', party: t('Recipient') },
+    'Sales Invoice': { label: t('Sales Invoice'), short: t('Invoice'), party: t('Customer') },
+    'Stock Adjustment': { label: t('Stock Adjustment'), short: t('Adjustment'), party: t('Source') },
+    'Item Disposal Note': { label: t('Item Disposal Note'), short: t('Disposal'), party: t('Source') },
 };
 
 /** Sold by weight: priced per kg, quantities in kg. */
@@ -45,13 +46,13 @@ export function formatKg(value) {
 export function formatUnits(value, product = null) {
     const n = Number(value || 0);
     if (isWeighed(product)) return `${formatKg(n)} kg`;
-    return `${formatQty(n)} ${n === 1 ? 'unit' : 'units'}`;
+    return t('{{quantity}} units', { quantity: formatQty(n), count: n });
 }
 
 /** A product's size is only a description of one unit, e.g. "500 Milliliter" (none when sold by weight). */
 export function productSize(product) {
     if (isWeighed(product)) return '';
-    return [product?.product_num_of_measure, product?.product_unit].filter(Boolean).join(' ');
+    return [product?.product_num_of_measure, product?.product_unit && t(product.product_unit)].filter(Boolean).join(' ');
 }
 
 /** Whole-unit quantity from an input value (never negative). */

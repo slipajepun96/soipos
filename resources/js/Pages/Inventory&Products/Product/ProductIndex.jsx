@@ -13,6 +13,7 @@ import AddProductCategories from './Partials/AddProductCategories';
 import EditProductCategories from './Partials/EditProductCategories';
 import DeleteProductCategories from './Partials/DeleteProductCategories';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/Components/ui/tabs"
+import { t } from '@/lib/i18n'
 
 export default function ProductIndex({ products , product_categories , suppliers, productLimit = null}) {
     const activeCount = products.filter((p) => Number(p.is_active) === 1).length;
@@ -71,7 +72,7 @@ export default function ProductIndex({ products , product_categories , suppliers
     // { Header: 'Nama', accessor: 'allottee_name' },
     // { Header: 'No. Fail / Geran', accessor: 'lot_file_num' },
         {
-            Header: 'Product Categories',
+            Header: t('Product Categories'),
             accessor: ['product_categories_name'],
             Cell: ({ row }) => (
                 <div className="flex flex-col space-x-2 font-bold ">
@@ -96,14 +97,14 @@ export default function ProductIndex({ products , product_categories , suppliers
     // Helper function to get supplier name by ID
     const getSupplierName = (supplierId) => {
         const supplier = suppliers?.find(s => s.id === supplierId);
-        return supplier ? supplier.supplier_name : 'Supplier not defined';
+        return supplier ? supplier.supplier_name : t('Supplier not defined');
     };
 
     const columns = [
     // { Header: 'Nama', accessor: 'allottee_name' },
     // { Header: 'No. Fail / Geran', accessor: 'lot_file_num' },
         {
-            Header: 'Product Name',
+            Header: t('Product Name'),
             accessor: ['product_name'],
             Cell: ({ row }) => (
                 <div className="flex items-center gap-3">
@@ -114,32 +115,32 @@ export default function ProductIndex({ products , product_categories , suppliers
                     </div>
                     <div className="flex flex-col">
                         <div className='font-bold'>{row.product_name}</div>
-                        <div>{row.product_num_of_measure} {row.product_unit}</div>
+                        <div>{row.product_num_of_measure} {t(row.product_unit)}</div>
                     </div>
                 </div>
             ),
         },
         {
-            Header: 'Code',
+            Header: t('Code'),
             accessor: ['product_supplier_id', 'product_category_id'],
             Cell: ({ row }) => (
                 <div className="flex flex-col">
                     <div className='font-base'>
                         {row.product_code}
                     </div>
-                    {row.product_sku_code && <div>SKU  : {row.product_sku_code}</div> }
+                    {row.product_sku_code && <div>{t('SKU  : {{product_sku_code}}', { product_sku_code: row.product_sku_code })}</div> }
                 </div>
             ),
         },  
         {
-            Header: 'Status',
+            Header: t('Status'),
             accessor: [''],
             Cell: ({ row }) => (
                 <div className="flex flex-col space-x-2">
                     {row.is_active === 1 ? (
-                        <div className='text-sm bg-primary px-2 py-0.5 rounded-md font-medium text-primary-foreground text-center'>Active</div>
+                        <div className='text-sm bg-primary px-2 py-0.5 rounded-md font-medium text-primary-foreground text-center'>{t('Active')}</div>
                     ) : (
-                        <div className='text-sm border px-2 py-0.5 rounded-md text-muted-foreground font-medium text-center'>Inactive</div>
+                        <div className='text-sm border px-2 py-0.5 rounded-md text-muted-foreground font-medium text-center'>{t('Inactive')}</div>
                     )}
                 </div>
             ),
@@ -159,23 +160,23 @@ export default function ProductIndex({ products , product_categories , suppliers
     ];
 
     return (
-        <AuthenticatedLayout title="Product">
-            <Head title="Product" />
+        <AuthenticatedLayout title={t('Product')}>
+            <Head title={t('Product')} />
 
             <div className="py-2">
                 <div className="mx-auto max-w-7xl sm:px-2 lg:px-2">
                     <InventoryTabs className="mx-2 mb-3 mt-4" />
                     <Tabs defaultValue="product" className="w-full px-2">
                         <TabsList>
-                            <TabsTrigger value="product">Product</TabsTrigger>
-                            <TabsTrigger value="productCategories">Product Categories</TabsTrigger>
+                            <TabsTrigger value="product">{t('Product')}</TabsTrigger>
+                            <TabsTrigger value="productCategories">{t('Product Categories')}</TabsTrigger>
                         </TabsList>
                         <TabsContent value="product">
                             <div className='flex flex-wrap items-center gap-3 py-2'>
                                 {!full && <AddProduct product_categories={product_categories} suppliers={suppliers} products={products} />}
                                 {productLimit !== null && (
                                     <p className="text-sm text-muted-foreground">
-                                        {activeCount} of {productLimit} products used.{full && ' Deactivate or delete one to add another.'}
+                                        {t('{{activeCount}} of {{productLimit}} products used. {{full}}', { activeCount, productLimit, full: full ? t('Deactivate or delete one to add another.') : '' })}
                                     </p>
                                 )}
                             </div>

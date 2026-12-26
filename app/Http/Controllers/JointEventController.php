@@ -61,7 +61,7 @@ class JointEventController extends Controller
                 continue;
             }
             if (Sale::withoutGlobalScope('store')->where('sales_event_id', $partner->partner_event_id)->exists()) {
-                throw ValidationException::withMessages(['partner_store_ids' => "{$partner->partnerStore?->name} already has sales at this event, so it cannot be removed."]);
+                throw ValidationException::withMessages(['partner_store_ids' => __(':name already has sales at this event, so it cannot be removed.', ['name' => $partner->partnerStore?->name])]);
             }
             SalesEvent::withoutGlobalScope('store')->whereKey($partner->partner_event_id)->delete();
             SalesEventProduct::withoutGlobalScope('store')->where('sales_event_id', $partner->partner_event_id)->delete();
@@ -73,13 +73,13 @@ class JointEventController extends Controller
                 continue;
             }
             if ($storeId === $event->store_id) {
-                throw ValidationException::withMessages(['partner_store_ids' => 'This store is already the host of the event.']);
+                throw ValidationException::withMessages(['partner_store_ids' => __('This store is already the host of the event.')]);
             }
             if (! Auth::user()->canUseStore($storeId)) {
-                throw ValidationException::withMessages(['partner_store_ids' => 'You can only add stores you are assigned to.']);
+                throw ValidationException::withMessages(['partner_store_ids' => __('You can only add stores you are assigned to.')]);
             }
             if (Store::whereKey($storeId)->value('company_id') !== CurrentCompany::id()) {
-                throw ValidationException::withMessages(['partner_store_ids' => 'Partner stores must belong to the same company.']);
+                throw ValidationException::withMessages(['partner_store_ids' => __('Partner stores must belong to the same company.')]);
             }
             // The partner's own copy of the event, so its sales and reports stay in its store.
             $copy = CurrentStore::using($storeId, fn () => SalesEvent::create([
@@ -101,11 +101,11 @@ class JointEventController extends Controller
     {
         $this->ensureHostEvent($event);
         if ($event->status !== 'open') {
-            return redirect()->route('sales.events.show', $event)->with(['type' => 'error', 'message' => 'Reopen the event to use the joint POS.']);
+            return redirect()->route('sales.events.show', $event)->with(['type' => 'error', 'message' => __('Reopen the event to use the joint POS.')]);
         }
         $stores = $this->stores($event);
         if ($stores->count() < 2) {
-            return redirect()->route('sales.events.show', $event)->with(['type' => 'error', 'message' => 'Add a partner store first.']);
+            return redirect()->route('sales.events.show', $event)->with(['type' => 'error', 'message' => __('Add a partner store first.')]);
         }
 
         $products = collect();
@@ -158,7 +158,7 @@ class JointEventController extends Controller
     {
         $this->ensureHostEvent($event);
         if ($event->status !== 'open') {
-            throw ValidationException::withMessages(['event' => 'This event is closed.']);
+            throw ValidationException::withMessages(['event' => __('This event is closed.')]);
         }
         $validated = $request->validate([
             'items' => ['required', 'array', 'min:1'],
@@ -185,7 +185,7 @@ class JointEventController extends Controller
         $groups = collect($validated['items'])->map(function ($item) use ($listed, $active, $stores) {
             $entry = $listed->get($item['product_id']);
             if (! $entry || ! $active->has($item['product_id']) || ! $stores->has($entry->store_id)) {
-                throw ValidationException::withMessages(['items' => 'One of the products is no longer on sale at this event. Refresh the page.']);
+                throw ValidationException::withMessages(['items' => __('One of the products is no longer on sale at this event. Refresh the page.')]);
             }
 
             return array_merge($item, ['unit_price' => $entry->price, 'store_id' => $entry->store_id]);
@@ -204,7 +204,7 @@ class JointEventController extends Controller
         SaleService::assertExpectedTotal($validated, $grand);
         $tendered = $method === 'Cash' && isset($validated['amount_tendered']) ? round((float) $validated['amount_tendered'], 2) : null;
         if ($tendered !== null && $tendered < $grand) {
-            throw ValidationException::withMessages(['amount_tendered' => 'Cash received is less than the total.']);
+            throw ValidationException::withMessages(['amount_tendered' => __('Cash received is less than the total.')]);
         }
 
         $jointId = (string) Str::uuid();
@@ -290,8 +290,8 @@ class JointEventController extends Controller
     public function proof(Request $request, string $joint): JsonResponse
     {
         $request->validate(['proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']], [
-            'proof.required' => 'Take or choose a photo of the payment.',
-            'proof.max' => 'The payment proof photo must be 8 MB or smaller.',
+            'proof.required' => __('Take or choose a photo of the payment.'),
+            'proof.max' => __('The payment proof photo must be 8 MB or smaller.'),
         ]);
         $file = $request->file('proof');
         $disk = Storage::disk(SalePayment::PROOF_DISK);
@@ -320,7 +320,7 @@ class JointEventController extends Controller
     public function saveProducts(Request $request, SalesEvent $event): RedirectResponse
     {
         if (! SalesEventPartner::forPartnerEvent($event->id) && ! $event->partners()->exists()) {
-            throw ValidationException::withMessages(['products' => 'Add a partner store first; event products are for joint events.']);
+            throw ValidationException::withMessages(['products' => __('Add a partner store first; event products are for joint events.')]);
         }
         $validated = $request->validate([
             'products' => ['present', 'array'],
@@ -328,9 +328,9 @@ class JointEventController extends Controller
                 CompanyRule::exists('products')->where(fn ($q) => $q->where('is_active', '1'))],
             'products.*.price' => ['required', 'numeric', 'min:0'],
         ], [
-            'products.*.product_id.distinct' => 'Each product can only be listed once.',
-            'products.*.price.required' => 'Enter the event price for each product.',
-        ], ['products.*.price' => 'event price']);
+            'products.*.product_id.distinct' => __('Each product can only be listed once.'),
+            'products.*.price.required' => __('Enter the event price for each product.'),
+        ], ['products.*.price' => __('event price')]);
 
         // The stores share one catalog: a product can only be sold by one store at the event,
         // so the joint POS knows whose sale it is.
@@ -339,8 +339,9 @@ class JointEventController extends Controller
             ->whereIn('product_id', collect($validated['products'])->pluck('product_id'))
             ->with(['product:id,product_name'])->get();
         if ($taken->isNotEmpty()) {
-            throw ValidationException::withMessages(['products' => 'Another store at this event already sells: '
-                .$taken->map(fn ($row) => $row->product?->product_name)->filter()->unique()->join(', ').'. Each product can be sold by one store only.']);
+            throw ValidationException::withMessages(['products' => __('Another store at this event already sells: :products. Each product can be sold by one store only.', [
+                'products' => $taken->map(fn ($row) => $row->product?->product_name)->filter()->unique()->join(', '),
+            ])]);
         }
 
         DB::transaction(function () use ($event, $validated) {
@@ -384,7 +385,7 @@ class JointEventController extends Controller
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0'],
             'note' => ['nullable', 'string', 'max:255'],
-        ], [], ['amount' => 'amount paid']);
+        ], [], ['amount' => __('amount paid')]);
 
         $partner->update([
             'settled_amount' => round((float) $validated['amount'], 2),
@@ -393,7 +394,7 @@ class JointEventController extends Controller
             'settlement_note' => $validated['note'] ?? null,
         ]);
 
-        return back()->with(['type' => 'success', 'message' => 'Settlement recorded.']);
+        return back()->with(['type' => 'success', 'message' => __('Settlement recorded.')]);
     }
 
     /**
@@ -493,7 +494,7 @@ class JointEventController extends Controller
     private function ensureHostEvent(SalesEvent $event): void
     {
         if (SalesEventPartner::forPartnerEvent($event->id)) {
-            throw ValidationException::withMessages(['event' => 'This joint event is managed by the host store.']);
+            throw ValidationException::withMessages(['event' => __('This joint event is managed by the host store.')]);
         }
     }
 

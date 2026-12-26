@@ -20,6 +20,7 @@ import DatePicker from '@/Components/inventory/DatePicker';
 import FormField from '@/Components/inventory/FormField';
 import { formatDate, formatMoney, today } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 export const eventDates = (e) => (e.start_date === e.end_date
     ? formatDate(e.start_date)
@@ -33,13 +34,13 @@ export default function EventsIndex({ events = [], partnerStores = [] }) {
 
     return (
         <InventoryPage
-            title="Events"
-            description="Bazaars, expos and roadshows. Pick an open event on the POS to tag its sales, then view the report."
+            title={t('Events')}
+            description={t('Bazaars, expos and roadshows. Pick an open event on the POS to tag its sales, then view the report.')}
             backHref={route('sales.index')}
             actions={(
                 <Button onClick={() => setEditing('new')}>
                     <Plus />
-                    New event
+                    {t('New event')}
                 </Button>
             )}
         >
@@ -48,16 +49,16 @@ export default function EventsIndex({ events = [], partnerStores = [] }) {
                     <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                         <CalendarDays className="h-8 w-8 text-muted-foreground" />
                         <div>
-                            <p className="font-medium">No events yet</p>
-                            <p className="text-sm text-muted-foreground">Create one before the event starts, then select it on the POS.</p>
+                            <p className="font-medium">{t('No events yet')}</p>
+                            <p className="text-sm text-muted-foreground">{t('Create one before the event starts, then select it on the POS.')}</p>
                         </div>
-                        <Button onClick={() => setEditing('new')}><Plus />New event</Button>
+                        <Button onClick={() => setEditing('new')}><Plus />{t('New event')}</Button>
                     </CardContent>
                 </Card>
             )}
 
-            {open.length > 0 && <EventGrid title="Open" events={open} onEdit={setEditing} />}
-            {closed.length > 0 && <EventGrid title="Closed" events={closed} onEdit={setEditing} />}
+            {open.length > 0 && <EventGrid title={t('Open')} events={open} onEdit={setEditing} />}
+            {closed.length > 0 && <EventGrid title={t('Closed')} events={closed} onEdit={setEditing} />}
 
             <EventFormDialog event={editing} partnerStores={partnerStores} onClose={() => setEditing(null)} />
         </InventoryPage>
@@ -79,7 +80,7 @@ function EventCard({ event, onEdit }) {
     const closed = event.status === 'closed';
     const toggle = () => router.post(route('sales.events.toggle', event.id), {}, { preserveScroll: true });
     const remove = async () => {
-        if (await confirmDialog({ title: `Delete "${event.name}"?`, confirmLabel: 'Delete' })) router.delete(route('sales.events.destroy', event.id), { preserveScroll: true });
+        if (await confirmDialog({ title: t('Delete "{{name}}"?', { name: event.name }), confirmLabel: t('Delete') })) router.delete(route('sales.events.destroy', event.id), { preserveScroll: true });
     };
 
     return (
@@ -98,20 +99,20 @@ function EventCard({ event, onEdit }) {
                         )}
                         {event.joint_role && (
                             <Badge variant="secondary" className="mt-1.5">
-                                {event.joint_role === 'host' ? 'Joint event · host' : `Joint event · hosted by ${event.joint_host}`}
+                                {event.joint_role === 'host' ? t('Joint event · host') : t('Joint event · hosted by {{joint_host}}', { joint_host: event.joint_host })}
                             </Badge>
                         )}
                     </div>
-                    <Badge variant={closed ? 'outline' : 'default'}>{closed ? 'Closed' : 'Open'}</Badge>
+                    <Badge variant={closed ? 'outline' : 'default'}>{closed ? t('Closed') : t('Open')}</Badge>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 rounded-lg border bg-background p-3">
                     <div>
-                        <p className="text-xs text-muted-foreground">Net sales</p>
+                        <p className="text-xs text-muted-foreground">{t('Net sales')}</p>
                         <p className="font-semibold tabular-nums">RM {formatMoney(event.net)}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-muted-foreground">Transactions</p>
+                        <p className="text-xs text-muted-foreground">{t('Transactions')}</p>
                         <p className="font-semibold tabular-nums">{event.sales_count}</p>
                     </div>
                 </div>
@@ -120,19 +121,19 @@ function EventCard({ event, onEdit }) {
                     <Button size="sm" asChild className="mr-auto">
                         <Link href={route('sales.events.show', event.id)}>
                             <BarChart3 />
-                            Report
+                            {t('Report')}
                         </Link>
                     </Button>
                     {event.joint_role !== 'partner' && (<>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit} aria-label="Edit">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit} aria-label={t('Edit')}>
                         <Pencil />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggle} aria-label={closed ? 'Reopen' : 'Close'} title={closed ? 'Reopen' : 'Close event'}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggle} aria-label={closed ? t('Reopen') : t('Close')} title={closed ? t('Reopen') : t('Close event')}>
                         {closed ? <LockOpen /> : <Lock />}
                     </Button>
                     </>)}
                     {!event.has_sales && !event.joint_role && (
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={remove} aria-label="Delete">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={remove} aria-label={t('Delete')}>
                             <Trash2 />
                         </Button>
                     )}
@@ -176,28 +177,28 @@ function EventForm({ event, partnerStores, onClose }) {
             <DialogContent>
                 <form onSubmit={submit} className="space-y-4">
                     <DialogHeader>
-                        <DialogTitle>{event ? 'Edit event' : 'New event'}</DialogTitle>
-                        <DialogDescription>Sales made on the POS while this event is selected are grouped into its report.</DialogDescription>
+                        <DialogTitle>{event ? t('Edit event') : t('New event')}</DialogTitle>
+                        <DialogDescription>{t('Sales made on the POS while this event is selected are grouped into its report.')}</DialogDescription>
                     </DialogHeader>
-                    <FormField label="Event name" htmlFor="name" required error={errors.name}>
-                        <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} placeholder="e.g. Pahang Agro Expo 2026" autoFocus />
+                    <FormField label={t('Event name')} htmlFor="name" required error={errors.name}>
+                        <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} placeholder={t('e.g. Pahang Agro Expo 2026')} autoFocus />
                     </FormField>
-                    <FormField label="Location" htmlFor="location" error={errors.location}>
-                        <Input id="location" value={data.location} onChange={(e) => setData('location', e.target.value)} placeholder="e.g. SACC Convention Centre, Kuantan" />
+                    <FormField label={t('Location')} htmlFor="location" error={errors.location}>
+                        <Input id="location" value={data.location} onChange={(e) => setData('location', e.target.value)} placeholder={t('e.g. SACC Convention Centre, Kuantan')} />
                     </FormField>
                     <div className="grid grid-cols-2 gap-3">
-                        <FormField label="Start date" htmlFor="start_date" required error={errors.start_date}>
+                        <FormField label={t('Start date')} htmlFor="start_date" required error={errors.start_date}>
                             <DatePicker id="start_date" value={data.start_date} onChange={(v) => v && setData((d) => ({ ...d, start_date: v, end_date: d.end_date < v ? v : d.end_date }))} />
                         </FormField>
-                        <FormField label="End date" htmlFor="end_date" required error={errors.end_date}>
+                        <FormField label={t('End date')} htmlFor="end_date" required error={errors.end_date}>
                             <DatePicker id="end_date" value={data.end_date} onChange={(v) => v && setData('end_date', v)} />
                         </FormField>
                     </div>
-                    <FormField label="Notes" htmlFor="notes" error={errors.notes}>
-                        <Textarea id="notes" rows={2} value={data.notes} onChange={(e) => setData('notes', e.target.value)} placeholder="Booth no., rental, team on duty…" />
+                    <FormField label={t('Notes')} htmlFor="notes" error={errors.notes}>
+                        <Textarea id="notes" rows={2} value={data.notes} onChange={(e) => setData('notes', e.target.value)} placeholder={t('Booth no., rental, team on duty…')} />
                     </FormField>
                     {storeChoices.length > 0 && (
-                        <FormField label="Joint with other stores" error={errors.partner_store_ids || errors['partner_store_ids.0']}>
+                        <FormField label={t('Joint with other stores')} error={errors.partner_store_ids || errors['partner_store_ids.0']}>
                             <div className="space-y-1.5 rounded-md border p-2">
                                 {storeChoices.map((s) => (
                                     <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-accent">
@@ -213,14 +214,13 @@ function EventForm({ event, partnerStores, onClose }) {
                                 ))}
                             </div>
                             <p className="mt-1 text-xs text-muted-foreground">
-                                Ticked stores sell with you at this event. You host: your POS sells their products and all payments come to you;
-                                you settle with them after the event.
+                                {t('Ticked stores sell with you at this event. You host: your POS sells their products and all payments come to you; you settle with them after the event.')}
                             </p>
                         </FormField>
                     )}
                     <DialogFooter className="gap-2 sm:gap-0">
-                        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                        <Button type="submit" disabled={form.processing}>{event ? 'Save changes' : 'Create event'}</Button>
+                        <Button type="button" variant="outline" onClick={onClose}>{t('Cancel')}</Button>
+                        <Button type="submit" disabled={form.processing}>{event ? t('Save changes') : t('Create event')}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
